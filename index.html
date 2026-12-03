@@ -340,6 +340,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <sc-if value="{{ pHasResults }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px; border: 1px solid #E3E5EA; border-radius: 10px; padding: 12px 14px">
 <div style="font-size: 14px; font-weight: 700">{{ pResultHead }}</div>
+<sc-if value="{{ pHasSlips }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px; background: #FEF3F2; border: 1px solid #FECDCA; border-radius: 8px; padding: 10px 12px">
+<div style="font-size: 13px; font-weight: 700; color: #B42318">Spotted in your code</div>
+<sc-for list="{{ pSlips }}" as="sl" hint-placeholder-count="1"><div style="font-size: 14px; line-height: 1.45; color: #111827">{{ sl.msg }}</div></sc-for>
+</div>
+</sc-if>
 <sc-for list="{{ pResults }}" as="r" hint-placeholder-count="3">
 <div style="display: flex; gap: 10px; align-items: flex-start">
 <sc-if value="{{ r.ok }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" aria-label="passed" role="img" style="stroke-width:3;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-top:2px"><path d="M5 12l5 5L20 7"></path></svg></sc-if>
@@ -356,7 +362,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <p style="margin: 0; font-size: 13px; color: #4B5563">There’s more than one right way to write it. To be sure yours works, run it for real in your editor or <a href="https://pythontutor.com/python-compiler.html#mode=edit" target="_blank" rel="noopener">Python Tutor</a> and try the example run.</p>
 </div>
 </sc-if>
-<sc-if value="{{ pPassed }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ pCanMove }}" hint-placeholder-val="{{ false }}">
 <div><button onClick="{{ nextProgram }}" style="font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; background: #15803D; color: #FFFFFF; border: none; border-radius: 10px; padding: 0 18px; min-height: 46px; cursor: pointer">{{ pNextLabel }}</button></div>
 </sc-if>
 </section>
@@ -1668,6 +1674,25 @@ var ERROR_KEYS = [
   { k: 'ModuleNotFoundError', v: 'Python can\u2019t find what you imported. Check the spelling after import. Module names are lowercase.' },
   { k: 'EOFError', v: 'The program asked for input() but there was nothing left to read.' }
 ];
+// Spots common slips in a whole program and names the line.
+function programSlips(code) {
+  var out = [];
+  String(code || '').split('\n').forEach(function (line, i) {
+    var n = i + 1, t = line.replace(/#.*$/, '');
+    if (!t.trim()) return;
+    var bare = t.replace(/"[^"]*"|'[^']*'/g, '""');
+    var m = /\b(print|input|len|int|float|str|round)\s*=\s*\(/.exec(bare);
+    if (m) out.push('Line ' + n + ': ' + m[1] + '=( has an extra =. ' + m[1] + ' is a command you call, so write ' + m[1] + '( ... ) with nothing in between.');
+    var c = /\b(Print|Input|Len|Int|Float|Str|Round|If|Elif|Else|Import)\b/.exec(bare);
+    if (c) out.push('Line ' + n + ': ' + c[1] + ' should be all lowercase: ' + c[1].toLowerCase() + '.');
+    if ((t.match(/"/g) || []).length % 2) out.push('Line ' + n + ' has a quote " that never closes.');
+    var o = (bare.match(/\(/g) || []).length, cl = (bare.match(/\)/g) || []).length;
+    if (o !== cl) out.push('Line ' + n + (o > cl ? ' has a ( without its closing ).' : ' has an extra ).'));
+    if (/^\s*(if|elif|else|for|while|def)\b/.test(bare) && !/:\s*$/.test(bare)) out.push('Line ' + n + ' needs a colon : at the end.');
+    if (/^\s*(if|elif|while)\b/.test(bare) && /=/.test(bare.replace(/==|!=|<=|>=/g, ''))) out.push('Line ' + n + ': use == to compare. A single = stores a value.');
+  });
+  return out.slice(0, 4).map(function (m) { return { msg: m }; });
+}
 var STORE_KEY = 'py-practice-v2';
 var INTERVALS = [1, 3, 7, 14, 30];
 var KIND_LABEL = { write: 'Write the line', predict: 'Predict the output', fix: 'Fix the bug', errname: 'Name the error' };
@@ -1961,9 +1986,9 @@ class Component extends DCLogic {
       if (!code.trim()) return;
       var res = program.checks.map(function (c) { try { return new RegExp(c.re, 'm').test(code); } catch (e) { return false; } });
       var all = res.every(Boolean);
-      self.setState(Object.assign({ pLast: res, pRes: setPRes({ tries: pr.tries + 1, passed: pr.passed || all, first: pr.first || (all && pr.tries === 0 && !pr.shown) }) }, self.touchStreak()));
+      self.setState(Object.assign({ pLast: res, pSlips: programSlips(code), pRes: setPRes({ tries: pr.tries + 1, passed: pr.passed || all, first: pr.first || (all && pr.tries === 0 && !pr.shown) }) }, self.touchStreak()));
     };
-    var goNextProgram = function () { self.setState({ prog: setProg({ ci: p.ci, stage: p.stage, si: p.si, pi: pi + 1 }), pLast: null }); };
+    var goNextProgram = function () { self.setState({ prog: setProg({ ci: p.ci, stage: p.stage, si: p.si, pi: pi + 1 }), pLast: null, pSlips: [] }); };
     var pResults = program && s.pLast ? program.checks.map(function (c, i) { return { label: c.label, hint: c.hint, ok: !!s.pLast[i], bad: !s.pLast[i] }; }) : [];
     var pPassedNow = !!(program && s.pLast && s.pLast.every(Boolean));
     var progReport = programs.map(function (pg) {
@@ -2152,11 +2177,13 @@ class Component extends DCLogic {
       pHasResults: pResults.length > 0, pResults: pResults,
       pResultHead: pPassedNow ? 'All checks passed. Nice work.' : (pResults.filter(function (r) { return r.ok; }).length + ' of ' + pResults.length + ' checks passed. Fix the ones marked below and check again.'),
       pPassed: !!(pr && pr.passed), pNotPassed: !(pr && pr.passed),
+      pCanMove: !!(pr && (pr.passed || pr.shown)),
+      pSlips: (program && s.pLast && s.pSlips) || [], pHasSlips: !!(program && s.pLast && s.pSlips && s.pSlips.length),
       pCanShow: !!(pr && !pr.shown && (pr.passed || pr.tries >= 2)),
       showSolution: function () { if (program) self.setState({ pRes: setPRes({ shown: true }) }); },
       pShowSolution: !!(pr && (pr.shown || pr.passed)), pSolution: program ? program.solution : '',
       nextProgram: goNextProgram, skipProgram: goNextProgram,
-      pNextLabel: pi + 1 < programs.length ? 'Next program \u2192' : 'See my day report \u2192',
+      pNextLabel: !(pr && pr.passed) ? 'Move on for now \u2192' : (pi + 1 < programs.length ? 'Next program \u2192' : 'See my day report \u2192'),
       progReport: progReport, hasProgReport: programs.length > 0 && !concept && !program,
       reportHeadline: reportHeadline, reportScore: reportRight + ' / ' + reportTotal,
       weakReport: weakReport, hasWeakReport: weakReport.length > 0,
