@@ -85,6 +85,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <span style="font-size: 14px; line-height: 1.45">{{ f.v }}</span>
 </div>
 </sc-for>
+<div style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: #B42318; padding: 14px 0 6px">Error types</div>
+<sc-for list="{{ errorKeys }}" as="f" hint-placeholder-count="6">
+<div style="display: flex; gap: 12px; align-items: baseline; border-top: 1px solid #EEF0F3; padding: 8px 0">
+<code style="font-family: &quot;JetBrains Mono&quot;, monospace; font-size: 13px; background: #FEF3F2; color: #B42318; border-radius: 6px; padding: 2px 6px; flex: 0 0 auto; max-width: 48%; white-space: pre-wrap">{{ f.k }}</code>
+<span style="font-size: 14px; line-height: 1.45">{{ f.v }}</span>
+</div>
+</sc-for>
 </div>
 <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
 <label for="my-notes" style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: #4B5563">My notes</label>
@@ -1646,6 +1653,21 @@ var PLAN = [
 ];
 function planDate(i) { return new Date((PLAN_START + i) * 86400000).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); }
 
+// Error types shown in the notes panel on every section.
+var ERROR_KEYS = [
+  { k: 'How to read one', v: 'Read the LAST line first: it names the error and what went wrong. The line number just above it tells you where.' },
+  { k: 'SyntaxError', v: 'Python can\u2019t read the line. Look for a missing quote, bracket or colon, or = where you meant ==.' },
+  { k: 'IndentationError', v: 'The spaces at the start of a line are off. Lines inside an if, else or loop need 4 more spaces, and lines in the same block must line up.' },
+  { k: 'NameError', v: 'Python doesn\u2019t know that name: a typo, wrong capital letters, text missing its quotes, or a variable used before the line that creates it.' },
+  { k: 'TypeError', v: 'Types that don\u2019t fit, like "Age: " + 36. Convert with str(), int() or float(), or use an f-string.' },
+  { k: 'ValueError', v: 'The type is right but the value can\u2019t convert, like int("hello") or int("3.5"). Use float() for decimals.' },
+  { k: 'IndexError', v: 'That position doesn\u2019t exist. Positions start at 0, and the last one is len(x) - 1.' },
+  { k: 'KeyError', v: 'That key isn\u2019t in the dictionary. Check the spelling, and remember text keys need quotes.' },
+  { k: 'ZeroDivisionError', v: 'Something got divided by 0.' },
+  { k: 'AttributeError', v: 'That function or method doesn\u2019t exist on this thing. Check spelling and capitals, like random.randint (not randInt).' },
+  { k: 'ModuleNotFoundError', v: 'Python can\u2019t find what you imported. Check the spelling after import. Module names are lowercase.' },
+  { k: 'EOFError', v: 'The program asked for input() but there was nothing left to read.' }
+];
 var STORE_KEY = 'py-practice-v2';
 var INTERVALS = [1, 3, 7, 14, 30];
 var KIND_LABEL = { write: 'Write the line', predict: 'Predict the output', fix: 'Fix the bug', errname: 'Name the error' };
@@ -2020,7 +2042,7 @@ class Component extends DCLogic {
       // notes
       noteDayLabel: noteDay.label, notesOpen: s.notesOpen, notesOpenStr: s.notesOpen ? 'true' : 'false',
       notesBtn: s.notesOpen ? 'Hide notes' : (drillLive ? 'Peek at notes' : 'Show notes'), notesSub: notesSub,
-      keyFacts: noteDay.keys || [], myNotes: s.notes[noteDay.id] || '',
+      keyFacts: noteDay.keys || [], errorKeys: ERROR_KEYS, myNotes: s.notes[noteDay.id] || '',
       toggleNotes: function () {
         var open = !self.state.notesOpen; var patch = { notesOpen: open };
         if (open && drill && !self.state.ok) patch.peeked = true;
