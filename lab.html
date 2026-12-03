@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* VOICE: a calm IDE you practice in, like PyCharm's dark theme
+   IDEA: the editor + run console + test runner of a real IDE
+   PICTURE: the code editor itself, front and center
+   COLOUR/TYPE: IDE charcoal, PyCharm blue accent, green pass / red fail; Inter + JetBrains Mono
+   LAYOUT: challenge list left, editor + input/output + tests right; stacks on phones */
+:root{color-scheme:dark;--bg:#1E1F22;--panel:#2B2D30;--panel2:#26282B;--line:#393B40;--ink:#DFE1E5;--dim:#9DA0A8;--blue:#3574F0;--blue2:#548AF7;--green:#5FB865;--red:#F75464;--amber:#E5B95C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+code,pre,textarea{font-family:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:14px max(2vw,16px);border-bottom:1px solid var(--line);background:var(--panel2)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{margin:0;font-size:22px;line-height:1.1;font-weight:700}
+.brand p{margin:0;color:var(--dim);font-size:13px}
+.logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#3574F0,#21D789);display:grid;place-items:center;font:700 14px "JetBrains Mono",monospace;color:#fff;flex:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--panel);white-space:nowrap}
+.chip.ok{color:var(--green);border-color:#3D6B40}.chip.wait{color:var(--amber);border-color:#6B5A33}.chip.bad{color:var(--red);border-color:#6B3439}
+.tourbtn{border:1px solid var(--blue);background:transparent;color:var(--blue2);border-radius:999px;padding:0 12px;min-height:32px;font-size:13px;font-weight:600;cursor:pointer}.tourbtn:hover{background:#2E436E}
+.top a{color:var(--blue2);font-size:13px;font-weight:600;text-decoration:none}.top a:hover{text-decoration:underline}
+</style>
+<header class="top">
+  <div class="brand"><div class="logo" aria-hidden="true">py</div><div><h1>Python Lab</h1><p>Real Python 3, running in your browser</p></div></div>
+  <div class="chips">
+    <span class="chip wait" id="status">Loading Python…</span>
+    <span class="chip" id="score">0 of 20 passed</span>
+    <button class="tourbtn" id="tourBtn" type="button">Take the tour</button>
+    <a href="index.html">Open Python Practice</a>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:calc(100vh - 66px)}
+.side{border-right:1px solid var(--line);background:var(--panel2);padding:14px 10px;overflow-y:auto}
+.side h2{font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--dim);margin:16px 8px 6px;text-transform:none}
+.side h2:first-child{margin-top:0}
+.item{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:none;border:1px solid transparent;color:var(--ink);border-radius:8px;padding:8px 10px;min-height:40px;cursor:pointer;font-size:14px}
+.item:hover{background:var(--panel)}
+.item[aria-current=true]{background:#2E436E;border-color:#3D5A94}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;color:#fff}
+.dot.pass{background:var(--green);border-color:var(--green)}
+.kind{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--line);max-height:260px}}
+</style>
+<div class="wrap">
+<nav class="side" id="side" aria-label="Challenges"></nav>
+
+<style>
+.main{padding:18px max(2vw,16px) 48px;display:flex;flex-direction:column;gap:14px}
+.head{display:flex;flex-direction:column;gap:6px}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px}
+.badge.build{background:#2E436E;color:#A8C4FF}.badge.fix{background:#5C2B30;color:#FFB1B9}.badge.free{background:#2D4A30;color:#A6E3A9}
+.head h2{margin:0;font-size:26px;line-height:1.15;text-wrap:balance}
+.head p{margin:0;max-width:75ch;color:#C9CCD2}
+.example{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ex{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ex b{display:block;font-size:12px;color:var(--dim);font-weight:600;margin-bottom:4px}
+.ex pre{margin:0;white-space:pre-wrap;font-size:13px}
+@media(max-width:600px){.example{grid-template-columns:1fr}}
+</style>
+<main class="main">
+  <section class="head" id="headSec">
+    <span class="badge build" id="badge">Build it</span>
+    <h2 id="title">Hello, you</h2>
+    <p id="brief"></p>
+  </section>
+  <section class="example" id="example" aria-label="Example"></section>
+
+<style>
+.ide{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.tabbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--panel);border-bottom:1px solid var(--line);padding:6px 8px 6px 0}
+.tab{font:500 13px "JetBrains Mono",monospace;padding:6px 14px;border-bottom:2px solid var(--blue);color:var(--ink)}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;padding:0 14px;min-height:38px;cursor:pointer;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#5A5D63}
+.btn.run{background:#2D6A3A;border-color:#3D8A4C;color:#fff}
+.btn.test{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:300px;max-height:60vh}
+.gut{padding:12px 10px 12px 14px;text-align:right;color:#6F737A;font:14px/1.6 "JetBrains Mono",monospace;user-select:none;overflow:hidden;white-space:pre;background:var(--bg)}
+#code{width:100%;min-height:300px;resize:vertical;border:0;background:var(--bg);color:var(--ink);font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;tab-size:4;white-space:pre;overflow:auto}
+#code:focus{outline:none}
+.kbd{font-size:12px;color:var(--dim);padding:6px 12px;border-top:1px solid var(--line);background:var(--panel2)}
+</style>
+<section class="ide" id="ide" aria-label="Editor">
+  <div class="tabbar">
+    <span class="tab">main.py</span>
+    <div class="tools" id="tools">
+      <button class="btn run" id="runBtn" type="button" disabled>▶ Run</button>
+      <button class="btn test" id="testBtn" type="button" disabled>✓ Run tests</button>
+      <button class="btn" id="hintBtn" type="button">Hint</button>
+      <button class="btn" id="solBtn" type="button">Show solution</button>
+      <button class="btn" id="resetBtn" type="button">Reset</button>
+    </div>
+  </div>
+  <div class="ed"><div class="gut" id="gut" aria-hidden="true">1</div><textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Your Python code"></textarea></div>
+  <div class="kbd">Ctrl + Enter runs · Tab indents 4 spaces · Enter keeps your indent (and adds 4 after a line ending in :)</div>
+</section>
+
+<style>
+.io{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
+.pane{border:1px solid var(--line);border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;overflow:hidden}
+.pane h3{margin:0;font-size:13px;font-weight:600;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;justify-content:space-between;gap:8px}
+.pane h3 span{color:var(--dim);font-weight:400}
+#stdin{border:0;background:var(--panel2);color:var(--ink);font:14px/1.6 "JetBrains Mono",monospace;padding:10px 12px;min-height:130px;resize:vertical;width:100%}
+#stdin:focus{outline:none}
+#out{margin:0;padding:10px 12px;font:14px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap;min-height:130px;max-height:340px;overflow:auto}
+#out .err{color:var(--red)}#out .sys{color:var(--dim)}
+.help{margin:0 12px 12px;border:1px solid #6B5A33;background:#3A3221;color:#F2DFB4;border-radius:8px;padding:10px 12px;font-size:14px}
+.help b{color:var(--amber)}
+@media(max-width:760px){.io{grid-template-columns:1fr}}
+</style>
+<section class="io">
+  <div class="pane" id="inPane"><h3>Input <span>one line per input()</span></h3><textarea id="stdin" spellcheck="false" aria-label="Program input, one line per input() call"></textarea></div>
+  <div class="pane" id="outPane"><h3>Output <span id="outMeta"></span></h3><pre id="out" aria-live="polite"><span class="sys">Press Run to see what your program prints.</span></pre><div class="help" id="help" hidden></div></div>
+</section>
+
+<style>
+.tests{border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.tests h3{margin:0;font-size:13px;font-weight:600;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.trow{display:grid;grid-template-columns:28px repeat(3,minmax(0,1fr));gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:start}
+.trow:last-child{border-bottom:0}
+.trow pre{margin:0;white-space:pre-wrap;font-size:13px;background:var(--bg);border-radius:6px;padding:6px 8px}
+.trow small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
+.mark{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff}
+.mark.p{background:var(--green)}.mark.f{background:var(--red)}
+.note{padding:12px;color:var(--dim);font-size:14px}
+.win{padding:12px;color:var(--green);font-weight:600}
+.sol{border:1px solid #3D6B40;background:#1F2D21;border-radius:12px;padding:12px}
+.sol pre{margin:6px 0 0;white-space:pre-wrap;font-size:14px}
+.hintbox{border:1px solid #3D5A94;background:#1F2A40;border-radius:12px;padding:12px;color:#C7D7FE}
+@media(max-width:700px){.trow{grid-template-columns:28px minmax(0,1fr)}.trow>div{grid-column:2}}
+</style>
+<div class="hintbox" id="hint" hidden></div>
+<section class="tests" id="tests" aria-live="polite"><h3>Tests</h3><div class="note">Press <b>Run tests</b> to check your program against the hidden test cases. Each test feeds in its own input and compares what you print.</div></section>
+<div class="sol" id="sol" hidden></div>
+</main>
+</div>
+
+<style>
+.tmask{position:fixed;inset:0;z-index:50}
+.thole{position:fixed;z-index:51;border-radius:12px;box-shadow:0 0 0 3px var(--blue2),0 0 0 9999px rgba(10,11,13,.72);pointer-events:none;transition:all .25s ease}
+.tcard{position:fixed;z-index:52;width:min(360px,calc(100vw - 24px));background:#2B2D30;border:1px solid #4A4D55;border-radius:14px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.tcard small{color:var(--dim);font-size:12px;font-weight:600}
+.tcard h4{margin:4px 0 6px;font-size:18px}
+.tcard p{margin:0 0 14px;color:#C9CCD2;font-size:15px;line-height:1.55}
+.tnav{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.tnav div{display:flex;gap:8px}
+.tnav .btn{min-height:40px}
+.tskip{background:none;border:0;color:var(--dim);cursor:pointer;font-size:13px;padding:8px 4px}
+</style>
+<div class="tmask" id="tmask" hidden></div><div class="thole" id="thole" hidden></div>
+<div class="tcard" id="tcard" role="dialog" aria-modal="true" aria-labelledby="ttitle" hidden><small id="tstep"></small><h4 id="ttitle"></h4><p id="ttext"></p><div class="tnav"><button class="tskip" id="tskip" type="button">Skip tour</button><div><button class="btn" id="tback" type="button">Back</button><button class="btn test" id="tnext" type="button">Next</button></div></div></div>
+
+<script>
+{
+const CH = [{"id": "hello", "sec": "s1", "kind": "build", "title": "Hello, you", "brief": "Ask for the user's name with input(\"Name? \"). Then print a greeting like Hello, Ada!", "starter": "# Ask for a name, then greet the user\n", "input": "Ada", "tests": [{"in": "Ada", "out": "Hello, Ada!"}, {"in": "Bo", "out": "Hello, Bo!"}], "hint": "Two lines: store input(\"Name? \") in a variable, then print \"Hello, \" + name + \"!\"", "solution": "name = input(\"Name? \")\nprint(\"Hello, \" + name + \"!\")"}, {"id": "band-fix", "sec": "s1", "kind": "fix", "title": "Fix the Band Name Generator", "brief": "This program has two bugs. Run it, read the error, and fix it so the output matches the example.", "starter": "print(\"Welcome to the Band Name Generator.)\ncity = input(\"What city did you grow up in? \")\npet = input(\"What is your pet's name? \")\nprint(\"Your band name could be \" + city + pet)\n", "input": "Reno\nMax", "tests": [{"in": "Reno\nMax", "out": "Welcome to the Band Name Generator.\nYour band name could be Reno Max"}, {"in": "Austin\nBella", "out": "Welcome to the Band Name Generator.\nYour band name could be Austin Bella"}], "hint": "Bug 1: line 1 is missing a closing quote. Bug 2: there's no space between city and pet.", "solution": "print(\"Welcome to the Band Name Generator.\")\ncity = input(\"What city did you grow up in? \")\npet = input(\"What is your pet's name? \")\nprint(\"Your band name could be \" + city + \" \" + pet)"}, {"id": "count", "sec": "s1", "kind": "build", "title": "Character counter", "brief": "Ask for a word. Print the word and how many characters it has, like: pizza has 5 characters", "starter": "", "input": "pizza", "tests": [{"in": "pizza", "out": "pizza has 5 characters"}, {"in": "hi there", "out": "hi there has 8 characters"}], "hint": "len(word) counts the characters. print(word, \"has\", len(word), \"characters\") puts spaces between the items for you.", "solution": "word = input(\"Word? \")\nprint(word, \"has\", len(word), \"characters\")"}, {"id": "swap", "sec": "s1", "kind": "build", "title": "Swap two variables", "brief": "Add code in the middle so a ends up holding what b had, and b holds what a had. Don't change the other lines.", "starter": "a = input(\"a: \")\nb = input(\"b: \")\n# Swap the values here\n\nprint(\"a: \" + a)\nprint(\"b: \" + b)\n", "input": "5\n9", "tests": [{"in": "5\n9", "out": "a: 9\nb: 5"}, {"in": "cat\ndog", "out": "a: dog\nb: cat"}], "hint": "Use a third box to hold one value for a moment: c = a, then a = b, then b = c.", "solution": "a = input(\"a: \")\nb = input(\"b: \")\nc = a\na = b\nb = c\nprint(\"a: \" + a)\nprint(\"b: \" + b)"}, {"id": "digits", "sec": "s2", "kind": "build", "title": "Add the two digits", "brief": "Ask for a two-digit number, like 39. Print the sum of its two digits (3 + 9 = 12).", "starter": "", "input": "39", "tests": [{"in": "39", "out": "12"}, {"in": "42", "out": "6"}, {"in": "90", "out": "9"}], "hint": "The input is text, so n[0] is the first digit and n[1] is the second. Convert each with int() before adding.", "solution": "n = input(\"Number: \")\nprint(int(n[0]) + int(n[1]))"}, {"id": "age-fix", "sec": "s2", "kind": "fix", "title": "Fix the age calculator", "brief": "This crashes with a TypeError. Fix it so it prints the user's age next year.", "starter": "age = input(\"Age: \")\nprint(\"Next year you will be \" + age + 1)\n", "input": "36", "tests": [{"in": "36", "out": "Next year you will be 37"}, {"in": "19", "out": "Next year you will be 20"}], "hint": "age is text. Convert it with int(), add 1, then turn it back into text with str(), or use an f-string.", "solution": "age = int(input(\"Age: \"))\nprint(f\"Next year you will be {age + 1}\")"}, {"id": "bmi", "sec": "s2", "kind": "build", "title": "BMI calculator", "brief": "Ask for height in meters, then weight in kg (both can be decimals). Print: Your BMI is <bmi rounded to 1 decimal>", "starter": "", "input": "1.8\n80", "tests": [{"in": "1.8\n80", "out": "Your BMI is 24.7"}, {"in": "1.65\n60", "out": "Your BMI is 22.0"}], "hint": "bmi = weight / height ** 2, then round(bmi, 1). Convert both inputs with float().", "solution": "height = float(input(\"Height in m? \"))\nweight = float(input(\"Weight in kg? \"))\nbmi = weight / height ** 2\nprint(f\"Your BMI is {round(bmi, 1)}\")"}, {"id": "tip", "sec": "s2", "kind": "build", "title": "Tip calculator", "brief": "Ask for the total bill, the tip % and how many people are splitting it. Print: Each person should pay: $<amount with exactly 2 decimals>", "starter": "", "input": "150\n12\n5", "tests": [{"in": "150\n12\n5", "out": "Each person should pay: $33.60"}, {"in": "100\n15\n3", "out": "Each person should pay: $38.33"}], "hint": "total = bill * (1 + tip / 100), then share = total / people. Show it with {share:.2f} inside an f-string.", "solution": "bill = float(input(\"Total bill? $\"))\ntip = int(input(\"Tip %? \"))\npeople = int(input(\"People? \"))\nshare = bill * (1 + tip / 100) / people\nprint(f\"Each person should pay: ${share:.2f}\")"}, {"id": "weeks", "sec": "s2", "kind": "build", "title": "Weeks left to 90", "brief": "Ask for the user's age. Assuming they live to 90 and a year has 52 weeks, print: You have <n> weeks left.", "starter": "", "input": "29", "tests": [{"in": "29", "out": "You have 3172 weeks left."}, {"in": "50", "out": "You have 2080 weeks left."}], "hint": "Years left = 90 - age. Weeks = years left * 52. Convert the age with int() first.", "solution": "age = int(input(\"Age? \"))\nweeks = (90 - age) * 52\nprint(f\"You have {weeks} weeks left.\")"}, {"id": "oddeven", "sec": "s3", "kind": "build", "title": "Odd or even", "brief": "Ask for a whole number. Print This is an even number. or This is an odd number.", "starter": "", "input": "7", "tests": [{"in": "7", "out": "This is an odd number."}, {"in": "10", "out": "This is an even number."}, {"in": "0", "out": "This is an even number."}], "hint": "number % 2 is 0 for even numbers. Use if / else, and indent the print lines 4 spaces.", "solution": "number = int(input(\"Number? \"))\nif number % 2 == 0:\n    print(\"This is an even number.\")\nelse:\n    print(\"This is an odd number.\")"}, {"id": "leap", "sec": "s3", "kind": "build", "title": "Leap year", "brief": "Ask for a year. A leap year divides evenly by 4, except years that divide by 100, unless they also divide by 400. Print Leap year or Not leap year.", "starter": "", "input": "2024", "tests": [{"in": "2024", "out": "Leap year"}, {"in": "2023", "out": "Not leap year"}, {"in": "1900", "out": "Not leap year"}, {"in": "2000", "out": "Leap year"}], "hint": "Check from the strictest rule: if year % 400 == 0 → leap; elif year % 100 == 0 → not; elif year % 4 == 0 → leap; else → not.", "solution": "year = int(input(\"Year? \"))\nif year % 400 == 0:\n    print(\"Leap year\")\nelif year % 100 == 0:\n    print(\"Not leap year\")\nelif year % 4 == 0:\n    print(\"Leap year\")\nelse:\n    print(\"Not leap year\")"}, {"id": "ride", "sec": "s3", "kind": "build", "title": "Rollercoaster ticket", "brief": "Ask for height in cm. If it's 120 or more, print You can ride! and then ask for age: under 12 prints Please pay $5., 12 to 18 prints Please pay $7., over 18 prints Please pay $12. Otherwise print Sorry, you have to grow taller first.", "starter": "", "input": "140\n15", "tests": [{"in": "140\n15", "out": "You can ride!\nPlease pay $7."}, {"in": "150\n10", "out": "You can ride!\nPlease pay $5."}, {"in": "130\n30", "out": "You can ride!\nPlease pay $12."}, {"in": "110", "out": "Sorry, you have to grow taller first."}], "hint": "Put the age question and the age if/elif/else INSIDE the height check, indented one more level.", "solution": "height = int(input(\"Height in cm? \"))\nif height >= 120:\n    print(\"You can ride!\")\n    age = int(input(\"Age? \"))\n    if age < 12:\n        print(\"Please pay $5.\")\n    elif age <= 18:\n        print(\"Please pay $7.\")\n    else:\n        print(\"Please pay $12.\")\nelse:\n    print(\"Sorry, you have to grow taller first.\")"}, {"id": "sign-fix", "sec": "s3", "kind": "fix", "title": "Fix positive, zero or negative", "brief": "This program has three bugs. Fix it so it prints positive, zero or negative.", "starter": "n = int(input(\"Number: \"))\nif n > 0\n    print(\"positive\")\nelif n = 0:\nprint(\"zero\")\nelse:\n    print(\"negative\")\n", "input": "5", "tests": [{"in": "5", "out": "positive"}, {"in": "0", "out": "zero"}, {"in": "-3", "out": "negative"}], "hint": "Look for: a missing colon, = where you need ==, and a line that isn't indented.", "solution": "n = int(input(\"Number: \"))\nif n > 0:\n    print(\"positive\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"negative\")"}, {"id": "pizza", "sec": "s3", "kind": "build", "title": "Pizza order", "brief": "Ask for a size (S, M or L): S is $15, M is $20, L is $25. Ask Pepperoni? (Y or N): +$2 for S, +$3 for M or L. Ask Extra cheese? (Y or N): +$1. Print: Your final bill is: $<bill>.", "starter": "", "input": "L\nY\nN", "tests": [{"in": "L\nY\nN", "out": "Your final bill is: $28."}, {"in": "S\nY\nY", "out": "Your final bill is: $18."}, {"in": "M\nN\nY", "out": "Your final bill is: $21."}], "hint": "Set bill from the size with if/elif/else. Then if pepperoni == \"Y\", add 2 or 3 depending on size. Then if cheese == \"Y\", bill += 1.", "solution": "size = input(\"Size? \")\npepperoni = input(\"Pepperoni? \")\ncheese = input(\"Extra cheese? \")\nif size == \"S\":\n    bill = 15\nelif size == \"M\":\n    bill = 20\nelse:\n    bill = 25\nif pepperoni == \"Y\":\n    if size == \"S\":\n        bill += 2\n    else:\n        bill += 3\nif cheese == \"Y\":\n    bill += 1\nprint(f\"Your final bill is: ${bill}.\")"}, {"id": "payer", "sec": "s4", "kind": "build", "title": "Who pays the bill", "brief": "Pick one friend at random from the list and print: <name> is going to buy the meal today!", "starter": "import random\nfriends = [\"Ada\", \"Bo\", \"Cy\", \"Dee\"]\n# Pick one friend at random and print who pays\n", "input": "", "tests": [{"in": "", "re": "^(Ada|Bo|Cy|Dee) is going to buy the meal today!$", "show": "<one of the friends> is going to buy the meal today!"}], "hint": "random.choice(friends) picks one name.", "solution": "import random\nfriends = [\"Ada\", \"Bo\", \"Cy\", \"Dee\"]\npayer = random.choice(friends)\nprint(payer + \" is going to buy the meal today!\")"}, {"id": "rps", "sec": "s4", "kind": "build", "title": "Rock Paper Scissors", "brief": "Ask the user for 0 (Rock), 1 (Paper) or 2 (Scissors). The computer picks 0 to 2 at random. Print You chose <name>, then Computer chose <name>, then You win!, You lose or It's a draw.", "starter": "import random\nnames = [\"Rock\", \"Paper\", \"Scissors\"]\n", "input": "0", "tests": [{"in": "0", "re": "^You chose Rock\\nComputer chose (Rock\\nIt's a draw|Paper\\nYou lose|Scissors\\nYou win!)$", "show": "You chose Rock / Computer chose ... / the right result"}, {"in": "2", "re": "^You chose Scissors\\nComputer chose (Scissors\\nIt's a draw|Rock\\nYou lose|Paper\\nYou win!)$", "show": "You chose Scissors / Computer chose ... / the right result"}, {"in": "1", "re": "^You chose Paper\\nComputer chose (Paper\\nIt's a draw|Scissors\\nYou lose|Rock\\nYou win!)$", "show": "You chose Paper / Computer chose ... / the right result"}], "hint": "computer = random.randint(0, 2). Draw if they're equal. You win with 0 vs 2, 1 vs 0 or 2 vs 1. Otherwise you lose.", "solution": "import random\nnames = [\"Rock\", \"Paper\", \"Scissors\"]\nuser = int(input(\"0 Rock, 1 Paper, 2 Scissors: \"))\ncomputer = random.randint(0, 2)\nprint(\"You chose \" + names[user])\nprint(\"Computer chose \" + names[computer])\nif user == computer:\n    print(\"It's a draw\")\nelif (user == 0 and computer == 2) or (user == 1 and computer == 0) or (user == 2 and computer == 1):\n    print(\"You win!\")\nelse:\n    print(\"You lose\")"}, {"id": "grid", "sec": "s4", "kind": "build", "title": "Treasure grid", "brief": "Ask for a row and a column (numbers starting at 0). Print the letter at that spot in the grid.", "starter": "grid = [[\"A\", \"B\", \"C\"], [\"D\", \"E\", \"F\"], [\"G\", \"H\", \"I\"]]\nrow = int(input(\"Row: \"))\ncol = int(input(\"Column: \"))\n# Print the letter at that row and column\n", "input": "0\n1", "tests": [{"in": "0\n1", "out": "B"}, {"in": "2\n2", "out": "I"}, {"in": "1\n0", "out": "D"}], "hint": "grid[row] is the inner list, and grid[row][col] is the letter.", "solution": "grid = [[\"A\", \"B\", \"C\"], [\"D\", \"E\", \"F\"], [\"G\", \"H\", \"I\"]]\nrow = int(input(\"Row: \"))\ncol = int(input(\"Column: \"))\nprint(grid[row][col])"}, {"id": "fruit-fix", "sec": "s4", "kind": "fix", "title": "Fix the last fruit", "brief": "This crashes with an IndexError. Fix it so it prints the last fruit.", "starter": "fruits = [\"apple\", \"kiwi\", \"fig\"]\nprint(\"Last fruit: \" + fruits[3])\n", "input": "", "tests": [{"in": "", "out": "Last fruit: fig"}], "hint": "There are 3 items, at positions 0, 1 and 2. You can also use -1 for the last one.", "solution": "fruits = [\"apple\", \"kiwi\", \"fig\"]\nprint(\"Last fruit: \" + fruits[-1])"}, {"id": "price", "sec": "s9", "kind": "build", "title": "Price lookup", "brief": "Ask for a product name. Print: <product> costs $<price>", "starter": "prices = {\"hat\": 30, \"bag\": 45, \"tee\": 25}\nitem = input(\"Product? \")\n# Print the price\n", "input": "hat", "tests": [{"in": "hat", "out": "hat costs $30"}, {"in": "tee", "out": "tee costs $25"}], "hint": "prices[item] looks up the price, using the answer as the key.", "solution": "prices = {\"hat\": 30, \"bag\": 45, \"tee\": 25}\nitem = input(\"Product? \")\nprint(f\"{item} costs ${prices[item]}\")"}, {"id": "stock-fix", "sec": "s9", "kind": "fix", "title": "Fix the stock counter", "brief": "This has two bugs. Fix it so it adds 3 hats and prints Hats: 8", "starter": "stock = {\"hats\": 5, \"bags\": 2}\nstock[hats] = stock[\"hats\"] + 3\nprint(\"Hats: \" + stock[\"hats\"])\n", "input": "", "tests": [{"in": "", "out": "Hats: 8"}], "hint": "Text keys need quotes. And you can't + text and a number: use str() or an f-string.", "solution": "stock = {\"hats\": 5, \"bags\": 2}\nstock[\"hats\"] = stock[\"hats\"] + 3\nprint(\"Hats: \" + str(stock[\"hats\"]))"}];
+const HARNESS = "import sys, io, traceback, linecache\ndef run_user(code, inputs, echo):\n    out = io.StringIO()\n    it = iter(list(inputs))\n    def _input(prompt=''):\n        try:\n            v = next(it)\n        except StopIteration:\n            raise EOFError(\"The program asked for more input than you gave it. Add another line in the Input box.\")\n        if echo:\n            out.write(str(prompt) + v + '\\n')\n        return v\n    g = {'__name__': '__main__', 'input': _input}\n    old = sys.stdout\n    sys.stdout = out\n    err = None\n    linecache.cache['main.py'] = (len(code), None, code.splitlines(True), 'main.py')\n    try:\n        exec(compile(code, 'main.py', 'exec'), g)\n    except SystemExit:\n        pass\n    except BaseException as e:\n        tb = traceback.TracebackException.from_exception(e)\n        frames = [f for f in tb.stack if f.filename == 'main.py']\n        lines = []\n        if frames:\n            lines.append('Traceback (most recent call last):\\n')\n            lines.extend(traceback.StackSummary.from_list(frames).format())\n        lines.extend(tb.format_exception_only())\n        err = ''.join(lines)\n    finally:\n        sys.stdout = old\n    return out.getvalue(), err\n";
+const SECS = { s1: 'Section 1 · Variables', s2: 'Section 2 · Data types & strings', s3: 'Section 3 · Control flow', s4: 'Section 4 · Random & lists', s9: 'Section 9 preview · Dictionaries' };
+const FREE = { id: 'free', sec: 'free', kind: 'free', title: 'Scratchpad', brief: 'Try anything here. Type code, add input lines if it uses input(), and press Run. Nothing is graded.', starter: '# Try anything here\nname = input("Name? ")\nprint("Hi", name)\n', input: 'Ada', tests: [] };
+const ALL = [FREE].concat(CH);
+const KEY = 'py-lab-v1';
+const TIPS = {
+  SyntaxError: 'Python can’t read a line. Check the line it points at for a missing quote, bracket or colon, or = where you meant ==.',
+  IndentationError: 'The spaces at the start of a line are off. Lines inside an if (or loop) need 4 more spaces than the line above them, and lines in the same block must line up.',
+  NameError: 'Python doesn’t know that name. Check the spelling and capital letters, and make sure the line that creates it runs first.',
+  TypeError: 'You mixed types that don’t fit, like text + a number. Convert with str(), int() or float(), or use an f-string.',
+  ValueError: 'The value can’t be converted, like int("hello") or int("3.5"). Check what you typed in the Input box, or use float() for decimals.',
+  IndexError: 'You asked for a position that doesn’t exist. Positions start at 0, and the last one is len(x) - 1.',
+  KeyError: 'That key isn’t in the dictionary. Check the spelling, and remember text keys need quotes.',
+  ZeroDivisionError: 'Something got divided by 0.',
+  AttributeError: 'That function or method doesn’t exist on this thing. Check the spelling and capitals, like random.randint.',
+  ModuleNotFoundError: 'Python can’t find that module. Check the spelling after import (module names are lowercase).',
+  EOFError: 'Your program called input() more times than there are lines in the Input box. Add another line.'
+};
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let store = { code: {}, input: {}, passed: {}, fails: {}, current: 'hello' };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) store = Object.assign(store, s); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+let cur = ALL.find((c) => c.id === store.current) || ALL[1];
+
+// ---------- Python engine (worker, with a main-thread fallback)
+const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+let worker = null, ready = false, mode = 'worker', mainPy = null, pending = null, seq = 0;
+function setStatus(text, cls) { const s = $('status'); s.textContent = text; s.className = 'chip ' + cls; }
+function enable(on) { $('runBtn').disabled = !on; $('testBtn').disabled = !on || cur.kind === 'free'; }
+function workerSrc() {
+  return "importScripts('" + PYO + "pyodide.js');\n" +
+    "let py=null;\n" +
+    "loadPyodide({indexURL:'" + PYO + "'}).then(p=>{py=p;py.runPython(" + JSON.stringify(HARNESS) + ");postMessage({type:'ready'});}).catch(e=>postMessage({type:'fail',msg:String(e)}));\n" +
+    "onmessage=(e)=>{const d=e.data;try{const r=py.globals.get('run_user')(d.code,py.toPy(d.inputs),d.echo);const a=r.toJs();r.destroy();postMessage({type:'result',id:d.id,out:a[0],err:a[1]==null?null:a[1]});}catch(x){postMessage({type:'result',id:d.id,out:'',err:String(x)});}};";
+}
+function startWorker() {
+  ready = false; enable(false); setStatus('Loading Python…', 'wait');
+  try {
+    worker = new Worker(URL.createObjectURL(new Blob([workerSrc()], { type: 'text/javascript' })));
+  } catch (e) { return startMain(); }
+  const t = setTimeout(() => { if (!ready) { try { worker.terminate(); } catch (e) {} startMain(); } }, 45000);
+  worker.onmessage = (e) => {
+    const d = e.data;
+    if (d.type === 'ready') { clearTimeout(t); ready = true; setStatus('Python ready', 'ok'); enable(true); }
+    else if (d.type === 'fail') { clearTimeout(t); try { worker.terminate(); } catch (x) {} startMain(); }
+    else if (d.type === 'result' && pending && pending.id === d.id) { const p = pending; pending = null; clearTimeout(p.timer); p.resolve({ out: d.out, err: d.err }); }
+  };
+  worker.onerror = () => { if (!ready) { clearTimeout(t); try { worker.terminate(); } catch (x) {} startMain(); } };
+}
+function startMain() {
+  mode = 'main'; setStatus('Loading Python…', 'wait');
+  const s = document.createElement('script'); s.src = PYO + 'pyodide.js';
+  s.onload = () => loadPyodide({ indexURL: PYO }).then((p) => { mainPy = p; p.runPython(HARNESS); ready = true; setStatus('Python ready', 'ok'); enable(true); }).catch(fail);
+  s.onerror = fail; document.body.appendChild(s);
+}
+function fail() { setStatus('Python couldn’t load', 'bad'); $('out').innerHTML = '<span class="err">Python couldn’t load. Check your internet connection and refresh the page.</span>'; }
+function runPy(code, inputs, echo) {
+  if (mode === 'main') {
+    return new Promise((res) => setTimeout(() => {
+      try { const r = mainPy.globals.get('run_user')(code, mainPy.toPy(inputs), echo); const a = r.toJs(); r.destroy(); res({ out: a[0], err: a[1] == null ? null : a[1] }); }
+      catch (x) { res({ out: '', err: String(x) }); }
+    }, 10));
+  }
+  return new Promise((resolve) => {
+    const id = ++seq;
+    const timer = setTimeout(() => {
+      if (pending && pending.id === id) { pending = null; try { worker.terminate(); } catch (e) {} resolve({ out: '', err: 'TimeoutError: your program ran for more than 8 seconds and was stopped. This usually means a loop that never ends.', timeout: true }); startWorker(); }
+    }, 8000);
+    pending = { id, resolve, timer };
+    worker.postMessage({ id, code, inputs, echo });
+  });
+}
+
+// ---------- UI
+const lines = (t) => (t === '' ? [] : t.replace(/\r/g, '').split('\n'));
+const norm = (t) => { const a = String(t).replace(/\r/g, '').split('\n').map((l) => l.replace(/\s+$/, '')); while (a.length && a[a.length - 1] === '') a.pop(); return a.join('\n'); };
+function renderSide() {
+  let html = '', last = null;
+  ALL.forEach((c) => {
+    if (c.sec !== last) { html += '<h2>' + (c.sec === 'free' ? 'Free play' : esc(SECS[c.sec])) + '</h2>'; last = c.sec; }
+    const pass = store.passed[c.id];
+    html += '<button class="item" type="button" data-id="' + esc(c.id) + '" aria-current="' + (c.id === cur.id) + '"><span class="dot' + (pass ? ' pass' : '') + '">' + (pass ? '✓' : '') + '</span><span>' + esc(c.title) + '</span><span class="kind">' + (c.kind === 'fix' ? 'Fix' : c.kind === 'free' ? '' : 'Build') + '</span></button>';
+  });
+  $('side').innerHTML = html;
+  const n = CH.filter((c) => store.passed[c.id]).length;
+  $('score').textContent = n + ' of ' + CH.length + ' passed';
+}
+function updGutter() { const n = $('code').value.split('\n').length; let g = ''; for (let i = 1; i <= n; i++) g += i + '\n'; $('gut').textContent = g; $('gut').scrollTop = $('code').scrollTop; }
+function load(c) {
+  cur = c; store.current = c.id; save();
+  $('badge').textContent = c.kind === 'fix' ? 'Fix the bug' : c.kind === 'free' ? 'Free play' : 'Build it';
+  $('badge').className = 'badge ' + c.kind;
+  $('title').textContent = c.title; $('brief').textContent = c.brief;
+  const t = c.tests[0];
+  $('example').innerHTML = t ? '<div class="ex"><b>Example input</b><pre>' + (t.in ? esc(t.in) : '(no input)') + '</pre></div><div class="ex"><b>Expected output</b><pre>' + esc(t.show || t.out) + '</pre></div>' : '';
+  $('code').value = store.code[c.id] != null ? store.code[c.id] : c.starter;
+  $('stdin').value = store.input[c.id] != null ? store.input[c.id] : c.input;
+  $('out').innerHTML = '<span class="sys">Press Run to see what your program prints.</span>'; $('outMeta').textContent = ''; $('help').hidden = true;
+  $('tests').innerHTML = '<h3>Tests</h3><div class="note">' + (c.kind === 'free' ? 'The scratchpad has no tests. Use it to try things out.' : 'Press <b>Run tests</b> to check your program against ' + c.tests.length + ' hidden test' + (c.tests.length > 1 ? 's' : '') + '. Each test feeds in its own input and compares what you print.') + '</div>';
+  $('hint').hidden = true; $('sol').hidden = true;
+  $('hintBtn').hidden = $('solBtn').hidden = c.kind === 'free';
+  updSol(); updGutter(); renderSide(); enable(ready);
+}
+function updSol() { const f = store.fails[cur.id] || 0; $('solBtn').disabled = !(store.passed[cur.id] || f >= 2); $('solBtn').title = $('solBtn').disabled ? 'Unlocks after 2 failed test runs' : ''; }
+function showHelp(err) {
+  const m = /(\w+Error)\b[^\n]*$/.exec(err.trim()) || /(\w+Error)/.exec(err);
+  const name = m && m[1], tip = name && TIPS[name];
+  const ln = /line (\d+)/.exec(err);
+  if (tip) { $('help').innerHTML = '<b>' + esc(name) + (ln ? ' on line ' + esc(ln[1]) : '') + ':</b> ' + esc(tip) + ' Read the last line of the error first.'; $('help').hidden = false; }
+  else $('help').hidden = true;
+}
+async function run() {
+  if (!ready) return;
+  enable(false); setStatus('Running…', 'wait');
+  const t0 = performance.now();
+  const r = await runPy($('code').value, lines($('stdin').value), true);
+  $('out').innerHTML = (r.out ? esc(r.out) : '') + (r.err ? '<span class="err">' + esc(r.err) + '</span>' : '') + (!r.out && !r.err ? '<span class="sys">(Your program ran but printed nothing.)</span>' : '');
+  $('outMeta').textContent = r.err ? 'stopped with an error' : 'finished in ' + Math.round(performance.now() - t0) + ' ms';
+  if (r.err) showHelp(r.err); else $('help').hidden = true;
+  if (ready) { setStatus('Python ready', 'ok'); enable(true); }
+}
+async function runTests() {
+  if (!ready || cur.kind === 'free') return;
+  enable(false); setStatus('Testing…', 'wait');
+  const rows = []; let passN = 0;
+  for (const t of cur.tests) {
+    const r = await runPy($('code').value, lines(t.in), false);
+    const got = norm(r.out);
+    const ok = !r.err && (t.re ? new RegExp(t.re).test(got) : got === norm(t.out));
+    if (ok) passN++;
+    rows.push('<div class="trow"><span class="mark ' + (ok ? 'p' : 'f') + '">' + (ok ? '✓' : '✕') + '</span><div><small>Input</small><pre>' + (t.in ? esc(t.in) : '(none)') + '</pre></div><div><small>Expected</small><pre>' + esc(t.show || t.out) + '</pre></div><div><small>You printed</small><pre>' + (r.err ? '<span style="color:var(--red)">' + esc(r.err.trim().split('\n').pop()) + '</span>' : esc(got || '(nothing)')) + '</pre></div></div>');
+  }
+  const all = passN === cur.tests.length;
+  if (all) store.passed[cur.id] = true; else store.fails[cur.id] = (store.fails[cur.id] || 0) + 1;
+  save(); renderSide(); updSol();
+  $('tests').innerHTML = '<h3>Tests: ' + passN + ' of ' + cur.tests.length + ' passed</h3>' + (all ? '<div class="win">All tests passed. Nice work. Compare with the model solution, or pick the next challenge.</div>' : '<div class="note">' + (store.fails[cur.id] === 1 ? 'Check the failing rows: compare Expected with what you printed, character by character. Spaces and punctuation count. The Hint button can help.' : 'Still stuck? Use Hint, or Show solution to compare with yours.') + '</div>') + rows.join('');
+  if (ready) { setStatus('Python ready', 'ok'); enable(true); }
+}
+$('side').addEventListener('click', (e) => { const b = e.target.closest('.item'); if (b) { const c = ALL.find((x) => x.id === b.dataset.id); if (c) load(c); } });
+$('runBtn').addEventListener('click', run);
+$('testBtn').addEventListener('click', runTests);
+$('resetBtn').addEventListener('click', () => { delete store.code[cur.id]; delete store.input[cur.id]; save(); load(cur); });
+$('hintBtn').addEventListener('click', () => { $('hint').textContent = 'Hint: ' + cur.hint; $('hint').hidden = false; });
+$('solBtn').addEventListener('click', () => { if ($('solBtn').disabled) return; $('sol').innerHTML = '<b>Model solution</b> (yours can be different and still be right)<pre>' + esc(cur.solution) + '</pre>'; $('sol').hidden = false; });
+$('code').addEventListener('input', () => { store.code[cur.id] = $('code').value; save(); updGutter(); });
+$('code').addEventListener('scroll', () => { $('gut').scrollTop = $('code').scrollTop; });
+$('stdin').addEventListener('input', () => { store.input[cur.id] = $('stdin').value; save(); });
+$('code').addEventListener('keydown', (e) => {
+  const t = e.target, v = t.value, st = t.selectionStart, en = t.selectionEnd;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); return; }
+  let ins = null;
+  if (e.key === 'Tab' && !e.shiftKey) ins = '    ';
+  else if (e.key === 'Enter' && !e.shiftKey) { const line = v.slice(v.lastIndexOf('\n', st - 1) + 1, st); ins = '\n' + line.match(/^[ \t]*/)[0] + (/:\s*$/.test(line) ? '    ' : ''); }
+  if (ins === null) return;
+  e.preventDefault();
+  t.value = v.slice(0, st) + ins + v.slice(en);
+  t.selectionStart = t.selectionEnd = st + ins.length;
+  store.code[cur.id] = t.value; save(); updGutter();
+});
+load(cur);
+startWorker();
+
+// ---------- guided tour
+const TOUR = [
+  { sel: '#side', t: 'Pick a challenge', x: 'Challenges follow your course sections. \u201cBuild\u201d means write it from scratch. \u201cFix\u201d means repair broken code. A green check means you passed it.' },
+  { sel: '#headSec', t: 'Read the task', x: 'This says what to build. Below it, the example shows what goes in and exactly what your program should print.' },
+  { sel: '#ide', t: 'Write your code', x: 'This is your editor, like PyCharm. Tab indents 4 spaces, and Enter keeps your indent (adding 4 more after a line ending in a colon). Your code saves as you type.' },
+  { sel: '#runBtn', t: 'Run it', x: 'Runs your program with real Python and shows what it prints. Shortcut: Ctrl + Enter.' },
+  { sel: '#inPane', t: 'Answers for input()', x: 'If your code asks questions with input(), type the answers here, one line per input() call, top to bottom.' },
+  { sel: '#outPane', t: 'See the output', x: 'Everything your program prints shows up here. If there\u2019s an error, read the last red line first. A yellow box explains it in plain English.' },
+  { sel: '#testBtn', t: 'Check your work', x: 'When it works, press Run tests. Your program gets checked with different inputs, like a WGU lab.' },
+  { sel: '#tests', t: 'Read the results', x: 'Each row shows the input, what was expected, and what you printed. Spaces and punctuation count, so compare them character by character.' },
+  { sel: '#tools', t: 'Stuck?', x: 'Hint gives you a nudge. Show solution unlocks after 2 failed test runs. Reset puts the starting code back.' },
+  { sel: '.item[data-id="free"]', t: 'Scratchpad', x: 'A free space to try anything, with no grading. Good for testing an idea before you use it in a challenge.' },
+  { sel: '#status', t: 'Python status', x: 'Wait for \u201cPython ready\u201d before running. The first load takes 10\u201320 seconds. You can replay this tour anytime with \u201cTake the tour\u201d.' }
+];
+let ti = -1;
+function tPlace() {
+  if (ti < 0) return;
+  const el = document.querySelector(TOUR[ti].sel); if (!el) return;
+  const r = el.getBoundingClientRect(), pad = 6, h = $('thole'), c = $('tcard');
+  h.style.left = (r.left - pad) + 'px'; h.style.top = (r.top - pad) + 'px'; h.style.width = (r.width + pad * 2) + 'px'; h.style.height = (r.height + pad * 2) + 'px';
+  const cw = c.offsetWidth, ch = c.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+  let top = r.bottom + 14;
+  if (top + ch > vh - 12) top = r.top - ch - 14;
+  if (top < 12) top = Math.max(12, Math.min(vh - ch - 12, r.top + 12));
+  let left = Math.min(Math.max(12, r.left), vw - cw - 12);
+  if (r.width > vw * 0.6 && top >= r.top && top <= r.bottom) left = vw - cw - 24;
+  c.style.top = top + 'px'; c.style.left = left + 'px';
+}
+function tShow(i) {
+  ti = i; const s = TOUR[i];
+  $('tstep').textContent = 'Step ' + (i + 1) + ' of ' + TOUR.length;
+  $('ttitle').textContent = s.t; $('ttext').textContent = s.x;
+  $('tback').disabled = i === 0; $('tnext').textContent = i === TOUR.length - 1 ? 'Finish' : 'Next';
+  $('tmask').hidden = $('thole').hidden = $('tcard').hidden = false;
+  const el = document.querySelector(s.sel);
+  if (el) el.scrollIntoView({ block: 'center', behavior: (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth' });
+  tPlace(); setTimeout(tPlace, 350);
+  $('tnext').focus();
+}
+function tEnd() { ti = -1; $('tmask').hidden = $('thole').hidden = $('tcard').hidden = true; store.tourSeen = true; save(); $('tourBtn').focus(); }
+function tKey(e) { if (ti < 0) return; if (e.key === 'Escape') tEnd(); else if (e.key === 'ArrowRight') { e.preventDefault(); ti < TOUR.length - 1 ? tShow(ti + 1) : tEnd(); } else if (e.key === 'ArrowLeft' && ti > 0) { e.preventDefault(); tShow(ti - 1); } }
+$('tourBtn').addEventListener('click', () => tShow(0));
+$('tnext').addEventListener('click', () => (ti < TOUR.length - 1 ? tShow(ti + 1) : tEnd()));
+$('tback').addEventListener('click', () => { if (ti > 0) tShow(ti - 1); });
+$('tskip').addEventListener('click', tEnd);
+$('tmask').addEventListener('click', tEnd);
+document.addEventListener('keydown', tKey);
+window.addEventListener('resize', tPlace);
+window.addEventListener('scroll', tPlace, true);
+if (!store.tourSeen) setTimeout(() => tShow(0), 400);
+}
+</script>
+</body>
+</html>
