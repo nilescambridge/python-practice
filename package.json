@@ -2,6 +2,12 @@
   "name": "d335-python-accelerator",
   "private": true,
   "type": "module",
-  "scripts": { "validate": "node scripts/validate.mjs" },
-  "devDependencies": { "pyodide": "0.26.4" }
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "test": "node tests/ui.mjs && node tests/audit.mjs"
+  },
+  "devDependencies": {
+    "pyodide": "0.26.4",
+    "jsdom": "24.1.3"
+  }
 }

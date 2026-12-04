@@ -10,6 +10,7 @@
   var wb = null;                     // active workbench (problem) state
   var exam = null;                   // active mock exam
   var lastActive = Date.now();
+  var recent = [];                   // problems shown lately, so Next/Skip never serve the same one straight back
 
   // ---------------- helpers ----------------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -32,7 +33,7 @@
   }
   function go(name, extra) {
     if (exam && exam.running && name !== 'exam') { if (!confirm('Leave the mock exam? Your answers so far are kept until you finish or restart.')) return; }
-    if (view.name === 'work' && name !== 'work') leaveProblem();
+    if (view.name === 'work' && name !== 'work' && !(wb && wb.keep)) leaveProblem();
     view = Object.assign({ name: name }, extra || {});
     render(); window.scrollTo(0, 0);
   }
@@ -192,7 +193,9 @@
       }
       h += '</div>';
     });
-    h += '<div class="row" style="margin-top:20px">' + (prev ? '<button class="btn" data-act="lesson" data-l="' + prev.id + '">← Previous lesson</button>' : '') + (next ? '<button class="btn pri" data-act="lesson-done" data-next="' + next.id + '">Next lesson: ' + esc(next.title) + '</button>' : '') + '<button class="btn' + (next ? '' : ' pri') + '" data-act="lesson-done" data-guided="' + l.comp + '">Practice: guided problems</button><button class="btn" data-go="learn">All topics</button></div>';
+    var resume = wb && wb.mode !== 'diag' && wb.mode !== 'exam' && !wb.finished && wb.inst.lesson === l.id;
+    if (resume) h = '<div class="note"><b>You came here from a problem.</b> Your code is saved. <button class="btn sm pri" data-act="resume">Back to the problem: ' + esc(wb.inst.title) + '</button></div>' + h;
+    h += '<div class="row" style="margin-top:20px">' + (resume ? '<button class="btn pri" data-act="resume">Back to the problem</button>' : '') + (prev ? '<button class="btn" data-act="lesson" data-l="' + prev.id + '">← Previous lesson</button>' : '') + (next ? '<button class="btn pri" data-act="lesson-done" data-next="' + next.id + '">Next lesson: ' + esc(next.title) + '</button>' : '') + '<button class="btn' + (next ? '' : ' pri') + '" data-act="lesson-done" data-guided="' + l.comp + '">Practice: guided problems</button><button class="btn" data-go="learn">All topics</button></div>';
     return h;
   }
 
@@ -210,14 +213,18 @@
     leaveProblem();
     opts = opts || {};
     var ch = opts.ch;
+    var avoid = {}; recent.slice(-3).forEach(function (id) { avoid[id] = 1; });
     if (!ch) {
       if (mode === 'learn') {
+        // Guided order: easiest unsolved first, but a problem you just saw or skipped goes to the back of the line.
         var done = {}; store.data.attempts.forEach(function (a) { if (a.comp === compId && a.ok) done[a.id] = 1; });
-        ch = D335.CHALLENGES.filter(function (c) { return c.comp === compId && !done[c.id]; }).sort(function (a, b) { return a.level - b.level; })[0] || Mastery.pickChallenge(store, compId);
-      } else ch = Mastery.pickChallenge(store, compId, { minLevel: 2, prefer: opts.prefer });
+        var todo = D335.CHALLENGES.filter(function (c) { return c.comp === compId && !done[c.id]; }).sort(function (a, b) { return a.level - b.level; });
+        ch = todo.filter(function (c) { return !avoid[c.id]; })[0] || Mastery.pickChallenge(store, compId, { exclude: avoid }) || todo[0];
+      } else ch = Mastery.pickChallenge(store, compId, { minLevel: 2, prefer: opts.prefer, exclude: avoid });
     }
     if (!ch) { alert('No problems for that topic yet.'); return; }
     var inst = D335.makeInstance(ch, seed());
+    recent.push(ch.id); if (recent.length > 20) recent.shift();
     wb = { mode: mode, comp: compId, ch: ch, inst: inst, code: inst.starter || '', input: '', out: null, graded: null, hints: 0, tries: 0, solution: false, finished: false, busy: false };
     go('work');
   }
@@ -276,6 +283,7 @@
     if (o.diag && !g) h += '<button class="btn" data-act="diag-skip">Haven’t learned this</button>';
     if (o.diag && g) h += '<button class="btn pri" data-act="diag-next">Next question</button>';
     if (!o.diag && (wb.finished)) h += '<button class="btn pri" data-act="next">Next problem</button><button class="btn" data-act="again">Same skill, new numbers</button>';
+    if (!o.diag && !wb.finished) h += '<button class="btn" data-act="next" title="Moves on. It comes back later.">Skip for now</button>';
     h += '</div>';
     if (kind !== 'errname' && !locked) h += '<div class="lbl">Input for “Run” (one line per input() call)</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off" placeholder="Example: type a name like Sam here, then press Run">' + esc(wb.input) + '</textarea>';
     h += '</div><div>';
@@ -553,8 +561,9 @@
     else if (a === 'sess') { var s = t.dataset.s; if (s === 'learn') { var f = learnFocus(); f ? go('learn') : go('mastery'); } else if (s === 'mixed') nextMastery('mixed'); else nextMastery(); }
     else if (a === 'learn-comp') go('learn');
     else if (a === 'report') go('report', { day: t.dataset.day || dayKey() });
-    else if (a === 'lesson') go('lesson', { lesson: t.dataset.l });
-    else if (a === 'lesson-done') { store.data.lessons[view.lesson] = Date.now(); store.save(); if (t.dataset.next) go('lesson', { lesson: t.dataset.next }); else startProblem('learn', t.dataset.guided); }
+    else if (a === 'lesson') { if (view.name === 'work' && wb) { readEditor(); wb.keep = true; } go('lesson', { lesson: t.dataset.l }); }
+    else if (a === 'resume') { wb.keep = false; go('work'); }
+    else if (a === 'lesson-done') { store.data.lessons[view.lesson] = Date.now(); store.save(); if (t.dataset.next) go('lesson', { lesson: t.dataset.next }); else if (wb && wb.keep && !wb.finished && wb.comp === t.dataset.guided) { wb.keep = false; go('work'); } else startProblem('learn', t.dataset.guided); }
     else if (a === 'guided') startProblem('learn', t.dataset.c);
     else if (a === 'ex-run' || a === 'chk' || a === 'chk-show') lessonAction(a, +t.dataset.k);
     else if (a === 'run') doRun();
