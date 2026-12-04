@@ -50,9 +50,10 @@ Progress is saved in this browser (localStorage key `py-accel-v1`) and survives 
 |---|---|
 | Intro, expressions, data types, strings, branching | Ready |
 | Loops, functions | Ready (8 lessons, 34 problems) |
-| Lists and dictionaries, debugging, troubleshooting, exceptions, modules, files | Coming in later releases (the diagnostic and the Lab cover them meanwhile) |
+| Lists, dictionaries, tuples, sets | Ready (4 lessons, 16 problems) |
+| Debugging, troubleshooting, exceptions, modules, files | Coming in later releases (the diagnostic and the Lab cover them meanwhile) |
 
-Currently 21 lessons and 82 problems across 7 of 13 competencies.
+Currently 25 lessons and 98 problems across 8 of 13 competencies.
 
 All practice questions are original. Nothing is copied from WGU assessments.
 
