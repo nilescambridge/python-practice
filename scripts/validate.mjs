@@ -1,0 +1,77 @@
+// Validates every reference solution, test case, starter and lesson example by running
+// them in real Python (Pyodide), the same harness the site uses.
+// Usage: npm install && node scripts/validate.mjs [seedsPerChallenge]
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+import { fileURLToPath } from 'url';
+
+const require = createRequire(import.meta.url);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SEEDS = Number(process.argv[2] || 25);
+for (const f of ['engine/harness.js', 'core/rng.js', 'content/competencies.js', 'content/lessons.js', 'content/challenges.js', 'content/diagnostic.js']) {
+  vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+}
+const PY_HARNESS = globalThis.PY_HARNESS;
+const { loadPyodide } = require('pyodide');
+const py = await loadPyodide();
+py.runPython(PY_HARNESS);
+const fn = py.globals.get('run_user');
+const run = (code, c = {}) => {
+  const r = fn(code + (c.append ? '\n' + c.append + '\n' : ''), py.toPy(c.inputs || []), py.toPy(c.files || {}), py.toPy(c.argv || []), c.seed ?? 0, false);
+  const a = r.toJs({ dict_converter: Object.fromEntries }); r.destroy();
+  return { out: a[0], err: a[1] ?? null, errType: a[2] ?? null, files: a[4] || {} };
+};
+const norm = (t) => { const a = String(t ?? '').replace(/\r/g, '').split('\n').map((l) => l.replace(/[ \t]+$/, '')); while (a.length && a[a.length - 1] === '') a.pop(); return a.join('\n'); };
+
+const D = globalThis.D335;
+const problems = [];
+const fail = (where, msg) => problems.push(`${where}: ${msg}`);
+let runs = 0;
+
+const comps = new Set(D.COMPETENCIES.map((c) => c.id));
+const ids = new Set();
+for (const ch of [...D.CHALLENGES, ...D.DIAGNOSTIC]) {
+  if (ids.has(ch.id)) fail(ch.id, 'duplicate id'); ids.add(ch.id);
+  if (!comps.has(ch.comp)) fail(ch.id, 'unknown competency ' + ch.comp);
+  if (!ch.diag && (!ch.hints || ch.hints.length < 3)) fail(ch.id, 'needs 3 progressive hints');
+  if (!ch.diag && ch.lesson && !D.LESSONS.some((l) => l.id === ch.lesson)) fail(ch.id, 'unknown lesson ' + ch.lesson);
+  const seen = new Set();
+  for (let s = 1; s <= SEEDS; s++) {
+    const inst = D.makeInstance(ch, s);
+    if (!inst.prompt || inst.prompt.includes('undefined')) fail(ch.id + '#' + s, 'bad prompt text');
+    if (!inst.cases.length) fail(ch.id, 'no test cases');
+    seen.add(inst.prompt + JSON.stringify(inst.cases));
+    let starterPassesAll = true;
+    for (const c of inst.cases) {
+      const a = run(inst.solution, c), b = run(inst.solution, c); runs += 2;
+      if (ch.kind === 'errname') { if (!a.errType) fail(ch.id, 'errname item must raise an error'); continue; }
+      if (a.err) { fail(`${ch.id}#${s}`, 'reference solution errored: ' + a.err.trim().split('\n').pop()); continue; }
+      if (norm(a.out) !== norm(b.out)) fail(`${ch.id}#${s}`, 'solution output is not deterministic');
+      if (!norm(a.out) && !(c.checkFiles || []).length) fail(`${ch.id}#${s}`, 'solution printed nothing');
+      if (ch.kind === 'fix' || (inst.starter && inst.starter.trim())) {
+        const st = run(inst.starter, c); runs++;
+        if (st.err || norm(st.out) !== norm(a.out)) starterPassesAll = false;
+      }
+    }
+    if ((ch.kind === 'fix' || (inst.starter && inst.starter.trim())) && starterPassesAll && ch.kind !== 'errname') fail(`${ch.id}#${s}`, 'starter code already passes every test (should need work)');
+  }
+  if (ch.gen && seen.size < 2 && SEEDS > 3) fail(ch.id, 'randomization produced no variation');
+}
+for (const l of D.LESSONS) {
+  if (!comps.has(l.comp)) fail(l.id, 'unknown competency');
+  l.body.forEach((b, i) => {
+    const code = b.code || b.check;
+    if (!code) return;
+    const r = run(code, { inputs: b.inputs || [] }); runs++;
+    if (r.err) fail(`${l.id} block ${i}`, 'example errored: ' + r.err.trim().split('\n').pop());
+    else if (!norm(r.out)) fail(`${l.id} block ${i}`, 'example printed nothing');
+  });
+}
+const byComp = {};
+for (const ch of D.CHALLENGES) { byComp[ch.comp] = byComp[ch.comp] || [0, 0, 0]; byComp[ch.comp][ch.level - 1]++; }
+console.log(`Validated ${D.CHALLENGES.length} challenges + ${D.DIAGNOSTIC.length} diagnostic items + ${D.LESSONS.length} lessons, ${SEEDS} random variations each (${runs} Python runs).`);
+console.log('Challenges by competency [L1, L2, L3]:', JSON.stringify(byComp));
+if (problems.length) { console.log(`\n${problems.length} problem(s):\n` + problems.slice(0, 60).join('\n')); process.exit(1); }
+console.log('All reference solutions, tests, starters and lesson examples passed.');
