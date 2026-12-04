@@ -6,15 +6,30 @@
   var MAX_ATTEMPTS = 4000;
   function ls() { try { return g.localStorage; } catch (e) { return null; } }
   function blank() {
-    return { v: 1, created: Date.now(), diag: null, attempts: [], seen: {}, reviews: {}, time: {}, exams: [],
+    return { v: SCHEMA, created: Date.now(), diag: null, attempts: [], seen: {}, reviews: {}, time: {}, exams: [],
       lessons: {}, settings: { examMinutes: 120, dailyMinutes: 180 }, current: null };
+  }
+  // Schema upgrades run here, in order, so saved progress keeps working after every update.
+  // Rule: only ever ADD fields or convert old ones; never drop saved data.
+  var SCHEMA = 2;
+  function migrate(d) {
+    if (!d.v || d.v < 2) {             // v2: attempts may carry errs/why/abandoned; exams carry coverage
+      (d.exams || []).forEach(function (e) { if (e.coverage == null) e.coverage = 5; });
+      d.v = 2;
+    }
+    return d;
   }
   function dayKey(t) { var d = new Date(t || Date.now()); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
   function Store() {
-    var s = ls(), data = null;
-    try { data = s && JSON.parse(s.getItem(KEY) || 'null'); } catch (e) { data = null; }
-    this.data = Object.assign(blank(), data || {});
+    var s = ls(), data = null, raw = null;
+    try { raw = s && s.getItem(KEY); data = raw ? JSON.parse(raw) : null; }
+    catch (e) {
+      // Never overwrite unreadable progress: park it under its own key first, then fall back to the daily backup.
+      data = null;
+      try { s.setItem(KEY + '-unreadable-' + Date.now(), raw); var b = JSON.parse(s.getItem(BACKUP) || 'null'); if (b && b.data) data = b.data; } catch (e2) {}
+    }
+    this.data = migrate(Object.assign(blank(), data || {}));
     this.data.settings = Object.assign(blank().settings, this.data.settings || {});
     this.isNew = !data;
     this.lastBackupDay = null;
@@ -72,8 +87,10 @@
     var obj = JSON.parse(text), s = ls(), done = [];
     if (!s) throw new Error('Browser storage is unavailable.');
     s.setItem(BACKUP, JSON.stringify({ at: Date.now(), data: this.data, beforeImport: true }));
+    var prev = {}; LEGACY.forEach(function (k) { prev[k] = s.getItem(k); });
+    s.setItem('py-legacy-backup', JSON.stringify({ at: Date.now(), keys: prev }));   // earlier classic/Lab data, in case an import replaces it
     if (obj && obj.app === 'd335-accelerator') {
-      if (obj.accel) { this.data = Object.assign(blank(), obj.accel); this.save(); done.push('Accelerator progress'); }
+      if (obj.accel) { this.data = migrate(Object.assign(blank(), obj.accel)); this.save(); done.push('Accelerator progress'); }
       if (obj.legacy) LEGACY.forEach(function (k) { if (obj.legacy[k]) { s.setItem(k, JSON.stringify(obj.legacy[k])); done.push(k === 'py-lab-v1' ? 'Lab progress' : 'classic Practice progress'); } });
     } else if (obj && (obj.app === 'python-practice' || obj.prog || obj.cards)) {
       var p = obj.app === 'python-practice' ? obj.data : obj;
@@ -85,7 +102,7 @@
   };
   Store.prototype.restoreBackup = function () {
     var s = ls(), b = s && JSON.parse(s.getItem(BACKUP) || 'null');
-    if (!b) return false; this.data = Object.assign(blank(), b.data); this.save(); return true;
+    if (!b) return false; this.data = migrate(Object.assign(blank(), b.data)); this.save(); return true;
   };
   Store.prototype.reset = function () { var s = ls(); if (s) s.setItem(BACKUP, JSON.stringify({ at: Date.now(), data: this.data, beforeReset: true })); this.data = blank(); this.save(); };
 

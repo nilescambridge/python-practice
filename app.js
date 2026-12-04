@@ -20,7 +20,8 @@
   function hrs(sec) { var h = sec / 3600; return h < 10 ? h.toFixed(1) : String(Math.round(h)); }
   function $(sel) { return app.querySelector(sel); }
   function lines(t) { t = String(t || '').replace(/\r/g, ''); if (!t) return []; var a = t.split('\n'); if (a[a.length - 1] === '') a.pop(); return a; }
-  function levelTag(l) { return '<span class="tag l' + l + '">Level ' + l + '</span>'; }
+  var LEVEL_NAME = { 1: 'Guided', 2: 'Independent', 3: 'Exam-style' };
+  function levelTag(l) { return '<span class="tag l' + l + '">Level ' + l + ' · ' + LEVEL_NAME[l] + '</span>'; }
   function dotFor(st) { return '<span class="dot ' + (st.started || st.diag ? st.status : 'grey') + '"></span>'; }
 
   function paintStatus() {
@@ -31,6 +32,7 @@
   }
   function go(name, extra) {
     if (exam && exam.running && name !== 'exam') { if (!confirm('Leave the mock exam? Your answers so far are kept until you finish or restart.')) return; }
+    if (view.name === 'work' && name !== 'work') leaveProblem();
     view = Object.assign({ name: name }, extra || {});
     render(); window.scrollTo(0, 0);
   }
@@ -59,6 +61,7 @@
     else if (v === 'mastery') html = vMasteryHome();
     else if (v === 'exam') html = vExam();
     else if (v === 'dash') html = vDash();
+    else if (v === 'report') html = vReport();
     var load = pyStatus === 'ready' ? '' : '<div class="loading">' + (pyStatus === 'failed' ? 'Python couldn’t load. Check your internet connection and refresh the page.' : 'Loading real Python in your browser (first visit takes 10–30 seconds). You can read lessons meanwhile.') + '</div>';
     app.innerHTML = load + html;
     paintStatus();
@@ -86,6 +89,7 @@
       var done = today >= per * (i + 1);
       h += '<div class="card sess' + (done ? ' done' : '') + '"><div class="n">' + (done ? '✓' : i + 1) + '</div><div style="flex:1"><b>' + s.t + '</b> <span class="muted small">· 45 min</span><div class="muted">' + esc(s.d) + '</div></div><button class="btn' + (!done && today >= per * i ? ' pri' : '') + '" data-act="sess" data-s="' + s.act + '">Start</button></div>';
     });
+    h += '<div class="row" style="margin-top:12px"><button class="btn" data-act="report">Today’s study report</button></div>';
     if (recs.length) {
       h += '<h2>Recommended next</h2><div class="card"><ol style="margin:0;padding-left:20px">' + recs.map(function (r) { return '<li style="margin:4px 0">' + esc(r.text) + '</li>'; }).join('') + '</ol></div>';
     }
@@ -193,7 +197,16 @@
 
   // ---------------- Workbench (problems) ----------------
   // mode: learn | mastery | review | mixed
+  // A problem left unsolved after trying (or after taking hints) counts as a miss, so accuracy stays honest.
+  function leaveProblem() {
+    if (!wb || wb.mode === 'diag' || wb.mode === 'exam' || wb.finished || wb.loggedFail) return;
+    if (!wb.tries && !wb.hints && !wb.solution) return;
+    wb.loggedFail = true;
+    var a = store.record({ id: wb.ch.id, comp: wb.ch.comp, level: wb.ch.level, mode: wb.mode, ok: false, abandoned: true, hints: wb.hints, solution: wb.solution, tries: wb.tries, seed: wb.inst.seed, errs: (wb.errs || []).slice(0, 6), why: (wb.lastWhy || '').slice(0, 200) });
+    Mastery.afterAttempt(store, a);
+  }
   function startProblem(mode, compId, opts) {
+    leaveProblem();
     opts = opts || {};
     var ch = opts.ch;
     if (!ch) {
@@ -324,13 +337,19 @@
         render(); return;
       }
       wb.tries++;
+      if (!g.passed) {
+        var bad = g.results.filter(function (r) { return !r.ok; })[0];
+        wb.errs = wb.errs || [];
+        wb.errs.push(bad.err ? String(bad.got).split(':')[0].trim() : 'Wrong output');
+        wb.lastWhy = (bad.why && bad.why[0]) || '';
+      }
       if (g.passed && !wb.finished) {
         wb.finished = true;
-        var a = store.record({ id: wb.ch.id, comp: wb.ch.comp, level: wb.ch.level, mode: wb.mode, ok: true, hints: wb.hints, solution: wb.solution, tries: wb.tries, seed: wb.inst.seed });
+        var a = store.record({ id: wb.ch.id, comp: wb.ch.comp, level: wb.ch.level, mode: wb.mode, ok: true, hints: wb.hints, solution: wb.solution, tries: wb.tries, seed: wb.inst.seed, errs: (wb.errs || []).slice(0, 6), why: (wb.lastWhy || '').slice(0, 200) });
         wb.independent = a.independent; Mastery.afterAttempt(store, a);
       } else if (!g.passed && wb.tries === 3 && !wb.loggedFail) {
         wb.loggedFail = true; // count a struggle once so accuracy reflects it
-        var f = store.record({ id: wb.ch.id, comp: wb.ch.comp, level: wb.ch.level, mode: wb.mode, ok: false, hints: wb.hints, solution: wb.solution, tries: wb.tries, seed: wb.inst.seed });
+        var f = store.record({ id: wb.ch.id, comp: wb.ch.comp, level: wb.ch.level, mode: wb.mode, ok: false, hints: wb.hints, solution: wb.solution, tries: wb.tries, seed: wb.inst.seed, errs: (wb.errs || []).slice(0, 6), why: (wb.lastWhy || '').slice(0, 200) });
         Mastery.afterAttempt(store, f);
       }
       render();
@@ -348,25 +367,26 @@
       qs.push({ ch: ch, inst: inst, code: inst.starter || '', input: '', out: null, result: null });
     }
     qs.sort(function () { return Math.random() - 0.5; });
-    return { running: true, minutes: minutes, start: Date.now(), end: Date.now() + minutes * 60000, qs: qs, cur: 0, graded: false };
+    return { running: true, coverage: comps.length, comps: comps, minutes: minutes, start: Date.now(), end: Date.now() + minutes * 60000, qs: qs, cur: 0, graded: false };
   }
   function examLeft() { return Math.max(0, Math.round((exam.end - Date.now()) / 1000)); }
   var examTick = null;
   function vExam() {
     var F = D335.EXAM_FACTS;
     if (!exam) {
-      var h = '<h1>Exam mode</h1><p class="sub">A timed mock exam: 15 original problems, no hints, hidden tests, exact output checking. You can run your code with your own input, like in PyCharm.</p>';
+      var cov = D335.PATH.filter(Mastery.hasContent).length;
+      var h = '<h1>Exam mode</h1>' + (cov < 13 ? '<div class="warnbox"><b>Partial mock exam.</b> It covers only ' + cov + ' of the 13 competencies, so a good score here does NOT mean you’re ready for the real exam, and it isn’t counted in exam readiness.</div>' : '') + '<p class="sub">A timed mock exam: 15 original problems, no hints, hidden tests, exact output checking. You can run your code with your own input, like in PyCharm.</p>';
       h += '<div class="two"><div class="card"><b>Verified from the WGU course materials</b><ul>' + F.verified.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div><div class="card warnbox"><b>Simulated (our practice settings, not WGU’s)</b><ul>' + F.simulated.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>';
-      h += '<div class="card"><div class="lbl">Timer</div><div class="row">' + [60, 120, 240].map(function (m) { return '<button class="btn' + (store.data.settings.examMinutes === m ? ' pri' : '') + '" data-act="exam-min" data-m="' + m + '">' + m + ' minutes</button>'; }).join('') + '</div><div class="row" style="margin-top:14px"><button class="btn pri" data-act="exam-start">Start mock exam</button></div><div class="muted small" style="margin-top:8px">Covers the topics that have content so far (' + D335.PATH.filter(Mastery.hasContent).map(function (c) { return comp(c).name; }).join(', ') + '). More topics join as content is added.</div></div>';
+      h += '<div class="card"><div class="lbl">Timer</div><div class="row">' + [60, 120, 240].map(function (m) { return '<button class="btn' + (store.data.settings.examMinutes === m ? ' pri' : '') + '" data-act="exam-min" data-m="' + m + '">' + m + ' minutes</button>'; }).join('') + '</div><div class="row" style="margin-top:14px"><button class="btn pri" data-act="exam-start">Start ' + (cov < 13 ? 'partial ' : '') + 'mock exam</button></div><div class="muted small" style="margin-top:8px">Covers the topics that have content so far (' + D335.PATH.filter(Mastery.hasContent).map(function (c) { return comp(c).name; }).join(', ') + '). More topics join as content is added.</div></div>';
       if (store.data.exams.length) {
-        h += '<h2>Past mock exams</h2><div class="card"><table><tr><th>Date</th><th>Score</th><th>Timer</th><th>Time used</th></tr>' + store.data.exams.slice().reverse().map(function (e) { return '<tr><td>' + new Date(e.at).toLocaleString() + '</td><td>' + e.score + ' / ' + e.total + '</td><td>' + e.minutes + ' min</td><td>' + Math.round(e.usedSec / 60) + ' min</td></tr>'; }).join('') + '</table></div>';
+        h += '<h2>Past mock exams</h2><div class="card"><table><tr><th>Date</th><th>Score</th><th>Coverage</th><th>Timer</th><th>Time used</th></tr>' + store.data.exams.slice().reverse().map(function (e) { return '<tr><td>' + new Date(e.at).toLocaleString() + '</td><td>' + e.score + ' / ' + e.total + '</td><td>' + (e.coverage === 13 ? 'Full' : 'Partial (' + (e.coverage || '?') + '/13)') + '</td><td>' + e.minutes + ' min</td><td>' + Math.round(e.usedSec / 60) + ' min</td></tr>'; }).join('') + '</table></div>';
       }
       return h;
     }
     if (exam.graded) return vExamResults();
     var q = exam.qs[exam.cur], left = examLeft();
     wb = { mode: 'exam', ch: q.ch, inst: q.inst, code: q.code, input: q.input, out: q.out, graded: null, busy: !!exam.busy };
-    var hh = '<div class="row"><h1 style="flex:1">Mock exam</h1><span class="timer' + (left < 300 ? ' low' : '') + '" id="timer">' + fmtTime(left) + '</span><button class="btn" data-act="exam-finish">Finish & grade</button></div>';
+    var hh = '<div class="row"><h1 style="flex:1">' + (exam.coverage < 13 ? 'Partial mock exam <span class="tag">' + exam.coverage + ' of 13 topics</span>' : 'Mock exam') + '</h1><span class="timer' + (left < 300 ? ' low' : '') + '" id="timer">' + fmtTime(left) + '</span><button class="btn" data-act="exam-finish">Finish & grade</button></div>';
     hh += '<div class="qnav">' + exam.qs.map(function (x, i) { return '<button class="' + (i === exam.cur ? 'on ' : '') + (x.code.trim() && x.code !== x.inst.starter ? 'done' : '') + '" data-act="exam-q" data-i="' + i + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
     hh += '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">Question ' + (exam.cur + 1) + ' of 15 · ' + esc(q.inst.title) + '</b>' + (q.inst.kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(q.inst.prompt) + '</div></div>';
     hh += '<div class="wb"><div><div class="lbl">Your code (main.py)</div><textarea class="code" id="code" spellcheck="false" autocomplete="off" autocapitalize="off">' + esc(q.code) + '</textarea><div class="row" style="margin-top:10px"><button class="btn" data-act="exam-run"' + (exam.busy ? ' disabled' : '') + '>Run with my input</button>' + (exam.cur > 0 ? '<button class="btn" data-act="exam-q" data-i="' + (exam.cur - 1) + '">← Previous</button>' : '') + (exam.cur < 14 ? '<button class="btn pri" data-act="exam-q" data-i="' + (exam.cur + 1) + '">Next →</button>' : '<button class="btn pri" data-act="exam-finish">Finish & grade</button>') + '</div><div class="lbl">Input for “Run”</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off">' + esc(q.input) + '</textarea></div><div>';
@@ -394,13 +414,13 @@
         var a = store.record({ id: q.ch.id, comp: q.ch.comp, level: q.ch.level, mode: 'exam', ok: ok, hints: 0, solution: false, tries: 1, seed: q.inst.seed });
         Mastery.afterAttempt(store, a);
       });
-      store.data.exams.push({ at: Date.now(), minutes: exam.minutes, score: score, total: 15, usedSec: used, byComp: byComp, auto: !!auto });
+      store.data.exams.push({ at: Date.now(), minutes: exam.minutes, score: score, total: 15, usedSec: used, byComp: byComp, auto: !!auto, coverage: exam.coverage, comps: exam.comps });
       store.save(); render();
     });
   }
   function vExamResults() {
     var e = store.data.exams[store.data.exams.length - 1];
-    var h = '<h1>Mock exam results</h1><div class="card"><div class="big">' + e.score + ' / 15</div><div class="muted">' + (e.auto ? 'Time ran out. ' : '') + 'Time used: ' + Math.round(e.usedSec / 60) + ' of ' + e.minutes + ' minutes (simulated timer).</div></div>';
+    var h = '<h1>' + (e.coverage < 13 ? 'Partial mock' : 'Mock') + ' exam results</h1>' + (e.coverage < 13 ? '<div class="warnbox">This mock covered only ' + e.coverage + ' of 13 competencies (' + e.comps.map(function (c) { return comp(c).name; }).join(', ') + '). It doesn’t count toward exam readiness.</div>' : '') + '<div class="card"><div class="big">' + e.score + ' / 15</div><div class="muted">' + (e.auto ? 'Time ran out. ' : '') + 'Time used: ' + Math.round(e.usedSec / 60) + ' of ' + e.minutes + ' minutes (simulated timer).</div></div>';
     h += '<div class="card"><table><tr><th>Topic</th><th>Correct</th></tr>' + Object.keys(e.byComp).map(function (c) { return '<tr><td>' + esc(comp(c).name) + '</td><td>' + e.byComp[c][0] + ' / ' + e.byComp[c][1] + '</td></tr>'; }).join('') + '</table></div><h2>Every question</h2>';
     exam.qs.forEach(function (q, i) {
       var g = q.result, bad = g.results.filter(function (r) { return !r.ok; })[0];
@@ -418,18 +438,24 @@
     var ind = nd.filter(function (a) { return a.independent; }).length, assisted = nd.filter(function (a) { return a.ok && !a.independent; }).length;
     var hintsUsed = nd.filter(function (a) { return a.hints; }).length, sols = nd.filter(function (a) { return a.solution; }).length;
     var revs = nd.filter(function (a) { return a.mode === 'review'; }), ret = revs.length ? revs.filter(function (a) { return a.independent; }).length / revs.length : null;
-    var withC = D335.PATH.filter(Mastery.hasContent), green = D335.PATH.filter(function (c) { return st[c].status === 'green'; }).length;
-    var readiness = Math.round(D335.PATH.reduce(function (s, c) { return s + st[c].score; }, 0) / D335.PATH.length);
-    var h = '<h1>Exam readiness</h1><p class="sub">Readiness counts all 13 WGU competency areas, including ones that don’t have content here yet.</p><div class="grid">';
-    [['Readiness', readiness + '%'], ['Mastered', green + ' / 13'], ['Independent accuracy', nd.length ? pct(ind / nd.length) : '—'], ['Retention', ret == null ? 'No checks yet' : pct(ret)], ['Hours studied', hrs(store.totalSeconds()) + ' h'], ['Mock exams', d.exams.length ? d.exams.map(function (e) { return e.score; }).slice(-3).join(', ') + ' /15' : 'None yet']].forEach(function (k) {
+    var M = Mastery.measures(store);
+    var h = '<h1>Progress & exam readiness</h1><p class="sub">Three separate measures. Topics that don’t have content yet count as zero — nothing is filled in for you.</p>';
+    if (M.covered < M.total) h += '<div class="warnbox">Only ' + M.covered + ' of 13 competencies have lessons and problems so far. Exam readiness can’t go above ' + M.ceiling + '% until the rest are added and practiced.</div>';
+    h += '<div class="grid">';
+    h += '<div class="card" style="margin:0"><div class="muted small">1 · Curriculum completion</div><div class="big">' + pct(M.curCourse) + '</div><div class="small muted">of the whole course (lessons read + guided problems solved). ' + pct(M.curAvailable) + ' of the content available so far.</div></div>';
+    h += '<div class="card" style="margin:0"><div class="muted small">2 · Personal mastery</div><div class="big">' + M.green + ' / 13</div><div class="small muted">competencies mastered by the strict rule. Average competency score ' + Math.round(M.masteryAvg) + '/100.</div></div>';
+    h += '<div class="card" style="margin:0"><div class="muted small">3 · Exam readiness (estimate)</div><div class="big">' + M.readiness + '%</div><div class="small muted">' + (M.fullMock == null ? 'Based on mastery evidence across all 13 competencies. Full mock exams will be included once all topics are covered; partial mocks don’t count.' : 'Mastery evidence plus your latest full mock exam (' + pct(M.fullMock) + ').') + ' Not a prediction of your WGU score.</div></div>';
+    h += '</div><div class="grid" style="margin-top:12px">';
+    [['Independent accuracy', nd.length ? pct(ind / nd.length) : '—'], ['Retention checks passed', ret == null ? 'None yet' : pct(ret)], ['Hours studied', hrs(store.totalSeconds()) + ' h'], ['Mock exams', d.exams.length ? d.exams.slice(-3).map(function (e) { return e.score + '/15' + (e.coverage === 13 ? '' : '*'); }).join(', ') : 'None yet']].forEach(function (k) {
       h += '<div class="card" style="margin:0"><div class="muted small">' + k[0] + '</div><div class="big">' + k[1] + '</div></div>';
     });
+    if (d.exams.some(function (e) { return e.coverage !== 13; })) h += '</div><div class="muted small">* partial mock (not all 13 competencies covered)';
     h += '</div><div class="card small muted">Attempts: ' + nd.length + ' · solved on your own: ' + ind + ' · solved with help: ' + assisted + ' · used hints: ' + hintsUsed + ' · viewed solution: ' + sols + '</div>';
     if (recs.length) h += '<h2>Recommended next actions</h2><div class="card"><ol style="margin:0;padding-left:20px">' + recs.map(function (r) { return '<li style="margin:4px 0">' + esc(r.text) + '</li>'; }).join('') + '</ol></div>';
-    h += '<h2>Competencies</h2><div class="card" style="overflow-x:auto"><table><tr><th>Competency</th><th>Score</th><th>Solo new problems</th><th>Level 3</th><th>Recent solo accuracy</th><th>Retention</th><th>Diagnostic</th></tr>';
+    h += '<h2>Competencies</h2><div class="card" style="overflow-x:auto"><table><tr><th>Competency</th><th>Curriculum</th><th>Mastery score</th><th>Solo new problems</th><th>Level 3</th><th>Recent solo accuracy</th><th>Retention</th><th>Diagnostic</th></tr>';
     D335.PATH.forEach(function (c) {
       var s = st[c], has = Mastery.hasContent(c);
-      h += '<tr><td>' + dotFor(s) + esc(comp(c).name) + (has ? '' : '<div class="muted small">content coming</div>') + '</td><td>' + s.score + '</td><td>' + s.distinct + ' / 3</td><td>' + (s.l3 ? '✓' : '—') + '</td><td>' + (s.recent ? pct(s.indAcc) + ' <span class="muted small">(' + s.recent + ')</span>' : '—') + '</td><td>' + (s.retention ? '✓' : s.retRate != null ? pct(s.retRate) : '—') + '</td><td>' + (s.diag ? s.diag.right + '/' + s.diag.total : '—') + '</td></tr>';
+      h += '<tr><td>' + dotFor(s) + esc(comp(c).name) + (has ? '' : '<div class="muted small">content coming</div>') + '</td><td>' + (M.curriculum[c].available ? M.curriculum[c].done + '/' + M.curriculum[c].total : '—') + '</td><td>' + s.score + '</td><td>' + s.distinct + ' / 3</td><td>' + (s.l3 ? '✓' : '—') + '</td><td>' + (s.recent ? pct(s.indAcc) + ' <span class="muted small">(' + s.recent + ')</span>' : '—') + '</td><td>' + (s.retention ? '✓' : s.retRate != null ? pct(s.retRate) : '—') + '</td><td>' + (s.diag ? s.diag.right + '/' + s.diag.total : '—') + '</td></tr>';
     });
     h += '</table><div class="small muted" style="margin-top:8px"><span class="dot green"></span>mastered <span class="dot yellow" style="margin-left:10px"></span>in progress <span class="dot red" style="margin-left:10px"></span>needs work <span class="dot grey" style="margin-left:10px"></span>not started</div></div>';
     var L = store.legacySummary();
@@ -438,9 +464,59 @@
     if (L.practice) h += '<div>Classic Practice: ' + L.practice.cards + ' drills tracked' + (L.practice.weak.length ? ', weak spots: ' + esc(L.practice.weak.slice(0, 8).join(', ')) : '') + '. <a href="practice.html">Open classic Practice</a></div>';
     if (L.lab) h += '<div>Lab: ' + L.lab.passed + ' challenges passed. <a href="lab.html">Open the Lab</a></div>';
     h += '<div class="muted small" style="margin-top:6px">Earlier progress is shown for reference and doesn’t count toward mastery here — mastery needs fresh independent solves.</div></div>';
-    h += '<h2>Backup & settings</h2><div class="card"><div class="row"><button class="btn" data-act="export">Download progress file</button><label class="btn">Import progress file<input type="file" id="importf" accept=".json,application/json" hidden></label><button class="btn" data-act="backup">Undo last import (restore backup)</button></div><div class="muted small" style="margin-top:8px">The file includes this app, classic Practice and the Lab. Progress lives in this browser only, so download a file now and then.</div>';
+    var days = Object.keys(d.time).concat([dayKey()]).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort().reverse().slice(0, 14);
+    if (days.length) h += '<h2>Daily study reports</h2><div class="card row">' + days.map(function (k) { return '<button class="btn sm" data-act="report" data-day="' + k + '">' + k + '</button>'; }).join('') + '</div>';
+    h += '<h2>Backup & settings</h2><div class="card"><div class="row"><button class="btn" data-act="export">Download progress file</button><label class="btn">Import progress file<input type="file" id="importf" accept=".json,application/json" hidden></label><button class="btn" data-act="backup">Undo last import (restore backup)</button></div><details style="margin-top:10px"><summary class="small">Paste progress instead (e.g. copied from the Claude version)</summary><textarea class="inp" id="pastejson" spellcheck="false" autocomplete="off" placeholder="Paste the copied progress text here"></textarea><div class="row" style="margin-top:6px"><button class="btn sm" data-act="paste-import">Import pasted progress</button></div></details><div class="muted small" style="margin-top:8px">The file includes this app, classic Practice and the Lab. Progress lives in this browser only, so download a file now and then.</div>';
     h += '<div class="row" style="margin-top:12px"><span class="muted small">Daily target</span><select id="daily">' + [60, 90, 120, 180, 240].map(function (m) { return '<option value="' + m + '"' + (d.settings.dailyMinutes === m ? ' selected' : '') + '>' + m + ' min</option>'; }).join('') + '</select><button class="btn sm" data-act="diag-redo">Retake diagnostic</button></div></div>';
     return h;
+  }
+
+  // ---------------- Daily study report ----------------
+  function vReport() {
+    var day = view.day || dayKey(), d = store.data, isToday = day === dayKey();
+    var at = d.attempts.filter(function (a) { return dayKey(a.at) === day && a.mode !== 'diag'; });
+    var lessons = D335.LESSONS.filter(function (l) { return d.lessons[l.id] && dayKey(d.lessons[l.id]) === day; });
+    var sec = d.time[day] || 0;
+    var h = '<h1>Study report · ' + day + '</h1><p class="sub">' + mins(sec) + ' active minutes' + (isToday ? ' so far' : '') + ' (target ' + d.settings.dailyMinutes + ').</p>';
+    // What you learned
+    var firstSolo = {};
+    d.attempts.forEach(function (a) { if (a.independent && a.mode !== 'diag' && !firstSolo[a.comp]) firstSolo[a.comp] = a.at; });
+    var newSolo = Object.keys(firstSolo).filter(function (c) { return dayKey(firstSolo[c]) === day; });
+    h += '<h2>What you learned</h2><div class="card">';
+    if (!lessons.length && !at.length) h += '<div class="muted">No lessons or problems recorded for this day.</div>';
+    if (lessons.length) h += '<div><b>Lessons read:</b> ' + lessons.map(function (l) { return esc(l.title); }).join(', ') + '</div>';
+    if (newSolo.length) h += '<div style="margin-top:6px"><b>First solo solve in:</b> ' + newSolo.map(function (c) { return esc(comp(c).name); }).join(', ') + '</div>';
+    var byC = {};
+    at.forEach(function (a) { var b = byC[a.comp] = byC[a.comp] || { solo: 0, help: 0, miss: 0, errs: {}, missed: [] }; if (a.independent) b.solo++; else if (a.ok) b.help++; else { b.miss++; var ch = D335.challengeById(a.id); if (ch) b.missed.push(ch.title); } (a.errs || []).forEach(function (e) { b.errs[e] = (b.errs[e] || 0) + 1; }); });
+    if (at.length) {
+      h += '<table style="margin-top:10px"><tr><th>Topic</th><th>Solved alone</th><th>Solved with help</th><th>Not solved</th></tr>' + Object.keys(byC).map(function (c) { var b = byC[c]; return '<tr><td>' + esc(comp(c).name) + '</td><td>' + b.solo + '</td><td>' + b.help + '</td><td>' + b.miss + '</td></tr>'; }).join('') + '</table>';
+    }
+    h += '</div>';
+    // Where you struggled
+    var struggles = Object.keys(byC).filter(function (c) { var b = byC[c]; return b.help + b.miss > 0; }).sort(function (a, b) { return (byC[b].help + byC[b].miss) - (byC[a].help + byC[a].miss); });
+    var errTot = {}; at.forEach(function (a) { (a.errs || []).forEach(function (e) { errTot[e] = (errTot[e] || 0) + 1; }); });
+    var errList = Object.keys(errTot).sort(function (a, b) { return errTot[b] - errTot[a]; });
+    h += '<h2>Where you struggled</h2><div class="card">';
+    if (!struggles.length && !errList.length) h += '<div class="muted">' + (at.length ? 'Nothing — every problem was solved on your own.' : 'No practice recorded.') + '</div>';
+    struggles.forEach(function (c) { var b = byC[c]; h += '<div style="margin:4px 0"><b>' + esc(comp(c).name) + ':</b> ' + (b.help ? b.help + ' needed help' : '') + (b.help && b.miss ? ', ' : '') + (b.miss ? b.miss + ' not solved' : '') + (b.missed.length ? ' <span class="muted small">(' + esc(b.missed.slice(0, 4).join(', ')) + ')</span>' : '') + '</div>'; });
+    if (errList.length) {
+      h += '<div class="lbl">Most common reasons your submissions failed</div><ul class="why">' + errList.slice(0, 5).map(function (e) { return '<li><b>' + esc(e) + '</b> × ' + errTot[e] + (ERROR_PLAIN[e] ? ' — ' + esc(ERROR_PLAIN[e]) : e === 'Wrong output' ? ' — the program ran, but printed something different from what was asked. Compare spacing, capitals and punctuation line by line.' : '') + '</li>'; }).join('') + '</ul>';
+    }
+    h += '</div>';
+    // Tomorrow
+    var tomorrow = [], tEnd = new Date(); tEnd.setHours(24 + 23, 59, 59, 0);
+    var due = Object.keys(d.reviews).filter(function (c) { return d.reviews[c].due <= tEnd.getTime(); });
+    if (due.length) tomorrow.push('Retention check' + (due.length > 1 ? 's' : '') + ' first: ' + due.map(function (c) { return comp(c).name; }).join(', ') + '. Do them without hints.');
+    struggles.slice(0, 2).forEach(function (c) {
+      var b = byC[c], l = D335.lessonsFor(c)[0];
+      tomorrow.push('Revisit ' + comp(c).name + ': ' + (b.miss ? 'reread the lesson' + (l ? ' (' + l.title + ')' : '') + ', then redo a guided problem, then try a new one alone.' : 'try 2 new problems with no hints to turn assisted passes into solo ones.'));
+    });
+    var st = Mastery.allStats(store), f = learnFocus(st);
+    if (f && struggles.indexOf(f) < 0) tomorrow.push((st[f].started ? 'Keep building ' : 'Start ') + comp(f).name + (st[f].started && st[f].missing.length ? ': ' + st[f].missing[0] + '.' : ' with its first lesson.'));
+    if (!d.diag || !d.diag.done) tomorrow.unshift('Finish the diagnostic so the plan matches what you already know.');
+    if (sec < d.settings.dailyMinutes * 60 * 0.5 && isToday) tomorrow.push('Aim for the full ' + d.settings.dailyMinutes + ' minutes (four 45-minute sessions).');
+    h += '<h2>What to study ' + (isToday ? 'tomorrow' : 'next') + '</h2><div class="card"><ol style="margin:0;padding-left:20px">' + tomorrow.map(function (x) { return '<li style="margin:4px 0">' + esc(x) + '</li>'; }).join('') + '</ol></div>';
+    return h + '<div class="row"><button class="btn" data-go="today">Back to Today</button></div>';
   }
 
   // ---------------- events ----------------
@@ -455,6 +531,7 @@
     else if (a === 'diag-stop') { if (confirm('Stop the diagnostic and count the remaining questions as not learned yet?')) finishDiag(true); }
     else if (a === 'sess') { var s = t.dataset.s; if (s === 'learn') { var f = learnFocus(); f ? go('learn') : go('mastery'); } else if (s === 'mixed') nextMastery('mixed'); else nextMastery(); }
     else if (a === 'learn-comp') go('learn');
+    else if (a === 'report') go('report', { day: t.dataset.day || dayKey() });
     else if (a === 'lesson') go('lesson', { lesson: t.dataset.l });
     else if (a === 'lesson-done') { store.data.lessons[view.lesson] = Date.now(); store.save(); if (t.dataset.next) go('lesson', { lesson: t.dataset.next }); else startProblem('learn', t.dataset.guided); }
     else if (a === 'guided') startProblem('learn', t.dataset.c);
@@ -485,6 +562,10 @@
     else if (a === 'export') {
       var blob = new Blob([store.exportJSON()], { type: 'application/json' }), u = URL.createObjectURL(blob), link = document.createElement('a');
       link.href = u; link.download = 'd335-progress-' + dayKey() + '.json'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+    }
+    else if (a === 'paste-import') {
+      var txt = ($('#pastejson') || {}).value || '';
+      try { var what2 = store.importJSON(txt.trim()); alert('Imported: ' + what2.join(', ') + '.'); render(); } catch (err) { alert('Import failed: ' + (err instanceof SyntaxError ? 'that text isn’t complete progress data — copy all of it and try again.' : err.message)); }
     }
     else if (a === 'backup') { if (confirm('Restore the automatic backup taken before your last import (or the start of today)?')) { alert(store.restoreBackup() ? 'Restored.' : 'No backup found.'); render(); } }
   });
@@ -528,7 +609,7 @@
       else box.innerHTML = '<div class="badbox"><b>Not quite.</b><ul class="why">' + explainOutput(r.out, typed, []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
     });
   }
-  window.addEventListener('beforeunload', function () { if (exam && exam.running) examSave(); });
+  window.addEventListener('beforeunload', function () { if (exam && exam.running) examSave(); if (view.name === 'work') leaveProblem(); });
 
   // First visit: go straight to the diagnostic prompt on Today.
   render();

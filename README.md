@@ -12,7 +12,16 @@ Site: `https://nilescambridge.github.io/python-practice/`
   - **Mastery mode**: new, unfamiliar level 2–3 problems from your weakest topics, plus spaced retention checks (3, 7, 14 and 30 days).
   - **Exam mode**: 15-question timed mock exams (60, 120 or 240 minutes), with no hints, hidden tests and exact output matching. Verified WGU facts are shown apart from simulated settings.
   - **Today**: a 180-minute daily target as four 45-minute sessions. Only active time counts.
-  - **Readiness dashboard**: competency scores (red, yellow or green), independent accuracy, retention, hours studied, mock exam scores and recommended next actions.
+  - **Readiness dashboard**: three separate measures — curriculum completion, personal mastery and an exam-readiness estimate — plus competency scores (red, yellow or green), independent accuracy, retention, hours studied, mock exam scores and recommended next actions.
+  - **Daily study report**: what you learned, where you struggled (with the most common reasons your code failed) and what to study tomorrow.
+
+Every competency gets three kinds of problems: **Guided** (level 1, with hints), **Independent** (level 2) and **Exam-style** (level 3, full programs with exact output).
+
+## Honest measures
+
+- **Curriculum completion** = lessons read + guided problems solved, over the whole course.
+- **Personal mastery** = competencies that meet the strict mastery rule below.
+- **Exam readiness** = an estimate across all 13 competencies. Topics without content count as 0, so readiness can't go above the share of the course that is covered. Mock exams that don't cover all 13 competencies are labelled **partial** and are never counted toward readiness.
 - **Classic Practice** (`practice.html`): the original drill app, unchanged.
 - **Lab** (`lab.html`): a free Python editor with 20 graded challenges.
 
@@ -33,14 +42,17 @@ The diagnostic sets your starting point but never marks anything as mastered.
 
 ## Progress
 
-Progress is saved in this browser (localStorage key `py-accel-v1`). Classic Practice (`py-practice-v2`) and Lab (`py-lab-v1`) progress is kept as-is and never changed by the Accelerator. **Readiness → Download progress file** exports all three; **Import progress file** restores them, and also accepts a classic Practice export. A backup is taken automatically each day and before every import.
+Progress is saved in this browser (localStorage key `py-accel-v1`) and survives every update to the site: saved data is upgraded in place by versioned migrations and never dropped, unreadable data is set aside instead of overwritten, and `scripts/ids.json` makes the validator fail if any problem or lesson id that saved progress refers to is removed or renamed. Classic Practice (`py-practice-v2`) and Lab (`py-lab-v1`) progress is kept as-is and never changed by the Accelerator. **Readiness → Download progress file** exports all three; **Import progress file** restores them, and also accepts a classic Practice export. The Claude version of Practice has an **Export progress** button at the bottom; paste its text into **Readiness → Paste progress instead**. A backup is taken automatically each day and before every import.
 
 ## Content status
 
 | Competency | Lessons and problems |
 |---|---|
-| Intro, expressions, data types, strings, branching | Ready (13 lessons, 48 problems) |
-| Loops, functions, lists and dictionaries, debugging, troubleshooting, exceptions, modules, files | Next content update (diagnostic and Lab cover them meanwhile) |
+| Intro, expressions, data types, strings, branching | Ready |
+| Loops, functions | Ready (8 lessons, 34 problems) |
+| Lists and dictionaries, debugging, troubleshooting, exceptions, modules, files | Coming in later releases (the diagnostic and the Lab cover them meanwhile) |
+
+Currently 21 lessons and 82 problems across 7 of 13 competencies.
 
 All practice questions are original. Nothing is copied from WGU assessments.
 
@@ -49,6 +61,7 @@ All practice questions are original. Nothing is copied from WGU assessments.
 ```
 npm install
 npm run validate          # every problem × 25 random variations
+node scripts/validate.mjs 25 --write-ids   # after adding content: record the new ids
 ```
 
 The validator runs every reference solution, test case, starter and lesson example in real Python. It checks that solutions run cleanly and give the same result every time, that "fix the bug" starters really fail, and that randomization produces variety.

@@ -100,6 +100,34 @@
     return recs;
   }
 
-  g.Mastery = { compStats: compStats, allStats: allStats, afterAttempt: afterAttempt, dueReviews: dueReviews, focusComp: focusComp,
+  // Three separate measures. None of them is inflated by topics that have no content yet.
+  //  curriculum: how much of the course material you've worked through (lessons read + guided problems solved)
+  //  mastery:    how many competencies meet the strict mastery rule (and the average score)
+  //  readiness:  an exam-readiness estimate over ALL 13 competencies; uncovered topics count as 0,
+  //              and only full-coverage mock exams can feed into it.
+  function measures(store) {
+    var st = allStats(store), d = store.data, N = D335.COMPETENCIES.length;
+    var covered = D335.PATH.filter(hasContent);
+    var solved = {}; d.attempts.forEach(function (a) { if (a.ok && a.mode !== 'diag') solved[a.id] = 1; });
+    var cur = {};
+    D335.PATH.forEach(function (c) {
+      var ls = D335.lessonsFor(c), l1 = D335.CHALLENGES.filter(function (x) { return x.comp === c && x.level === 1; });
+      var total = ls.length + l1.length, done = ls.filter(function (l) { return d.lessons[l.id]; }).length + l1.filter(function (x) { return solved[x.id]; }).length;
+      cur[c] = { done: done, total: total, frac: total ? done / total : 0, available: total > 0 };
+    });
+    var curAvail = covered.length ? covered.reduce(function (s, c) { return s + cur[c].frac; }, 0) / covered.length : 0;
+    var curCourse = D335.PATH.reduce(function (s, c) { return s + cur[c].frac; }, 0) / N;
+    var green = D335.PATH.filter(function (c) { return st[c].status === 'green'; }).length;
+    var masteryAvg = D335.PATH.reduce(function (s, c) { return s + st[c].score; }, 0) / N;
+    var fullMocks = d.exams.filter(function (e) { return e.coverage === N; });
+    var mock = fullMocks.length ? fullMocks[fullMocks.length - 1].score / fullMocks[fullMocks.length - 1].total : null;
+    var readiness = mock == null ? masteryAvg : 0.6 * masteryAvg + 40 * mock;
+    readiness = Math.min(readiness, covered.length / N * 100);
+    return { stats: st, covered: covered.length, total: N, curriculum: cur, curAvailable: curAvail, curCourse: curCourse,
+      green: green, masteryAvg: masteryAvg, readiness: Math.round(readiness), ceiling: Math.round(covered.length / N * 100), fullMock: mock,
+      partialMocks: d.exams.length - fullMocks.length };
+  }
+
+  g.Mastery = { measures: measures, compStats: compStats, allStats: allStats, afterAttempt: afterAttempt, dueReviews: dueReviews, focusComp: focusComp,
     pickChallenge: pickChallenge, recommendations: recommendations, hasContent: hasContent, DAY: DAY };
 })(typeof window !== 'undefined' ? window : globalThis);

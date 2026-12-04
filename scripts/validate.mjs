@@ -10,7 +10,9 @@ import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEEDS = Number(process.argv[2] || 25);
-for (const f of ['engine/harness.js', 'core/rng.js', 'content/competencies.js', 'content/lessons.js', 'content/challenges.js', 'content/diagnostic.js']) {
+// Load content in the same order as the site does (taken from index.html).
+const pageScripts = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="((?:core|content)\/[^"]+)"/g)].map((m) => m[1]);
+for (const f of ['engine/harness.js', ...pageScripts]) {
   vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 }
 const PY_HARNESS = globalThis.PY_HARNESS;
@@ -69,6 +71,17 @@ for (const l of D.LESSONS) {
     else if (!norm(r.out)) fail(`${l.id} block ${i}`, 'example printed nothing');
   });
 }
+// Every competency with content needs guided (L1), independent (L2) and exam-style (L3) problems.
+const lv = {};
+for (const ch of D.CHALLENGES) { lv[ch.comp] = lv[ch.comp] || new Set(); lv[ch.comp].add(ch.level); }
+for (const c of Object.keys(lv)) for (const L of [1, 2, 3]) if (!lv[c].has(L)) fail(c, 'has no level ' + L + ' problems');
+for (const c of Object.keys(lv)) if (!D.LESSONS.some((l) => l.comp === c)) fail(c, 'has problems but no lessons');
+// Progress safety: problem and lesson ids are stored in saved progress, so they must never disappear.
+const idFile = path.join(root, 'scripts/ids.json');
+const known = fs.existsSync(idFile) ? JSON.parse(fs.readFileSync(idFile, 'utf8')) : [];
+const nowIds = new Set([...D.CHALLENGES, ...D.DIAGNOSTIC, ...D.LESSONS].map((x) => x.id));
+for (const id of known) if (!nowIds.has(id)) fail(id, 'id was removed or renamed — this would orphan saved progress');
+if (process.argv.includes('--write-ids') && !problems.length) fs.writeFileSync(idFile, JSON.stringify([...new Set([...known, ...nowIds])].sort(), null, 0) + '\n');
 const byComp = {};
 for (const ch of D.CHALLENGES) { byComp[ch.comp] = byComp[ch.comp] || [0, 0, 0]; byComp[ch.comp][ch.level - 1]++; }
 console.log(`Validated ${D.CHALLENGES.length} challenges + ${D.DIAGNOSTIC.length} diagnostic items + ${D.LESSONS.length} lessons, ${SEEDS} random variations each (${runs} Python runs).`);
