@@ -48,6 +48,7 @@ click('[data-act="lesson-done"][data-guided]'); await tick();
 ok(A.wb && A.wb.mode === 'learn' && A.wb.inst.level === 1, 'guided L1 problem: ' + A.wb.inst.title);
 ok(text().includes('What you need for this') && $('details[open]'), 'lesson examples shown with guided problem');
 ok(text().includes('never type the example values'), 'input reminder shown');
+await tick(150); ok($('#exbox') && $('#exbox').textContent.includes('the output is'), 'worked example shown: ' + ($('#exbox')||{}).textContent);
 $('#code').value = 'print(1)'; click('[data-act="submit"]'); await tick(300);
 ok(text().includes('Why it failed'), 'failure explanation shown: ' + ($('.why li')||{}).textContent);
 click('[data-act="hint"]'); await tick(); ok(text().includes('1. '), 'hint 1 shown');

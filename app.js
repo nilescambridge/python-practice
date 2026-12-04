@@ -66,6 +66,7 @@
     var load = pyStatus === 'ready' ? '' : '<div class="loading">' + (pyStatus === 'failed' ? 'Python couldn’t load. Check your internet connection and refresh the page.' : 'Loading real Python in your browser (first visit takes 10–30 seconds). You can read lessons meanwhile.') + '</div>';
     app.innerHTML = load + html;
     paintStatus();
+    if (v === 'work' || (v === 'exam' && exam && exam.running)) ensureExample();
     if (v === 'work' || v === 'diag' || (v === 'exam' && exam && exam.running)) { var ed = $('#code'); if (ed && !ed.dataset.nofocus) ed.focus(); }
   }
 
@@ -265,6 +266,7 @@
     var inst = wb.inst, g = wb.graded, kind = inst.kind;
     var usesInput = inst.cases.some(function (c) { return c.inputs && c.inputs.length; });
     var h = '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">' + esc(inst.title) + '</b>' + levelTag(inst.level) + (kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(inst.prompt) + '</div>' +
+      (wb.mode !== 'diag' && kind !== 'errname' ? '<div id="exbox">' + (wb.exampleHtml || '') + '</div>' : '') +
       (usesInput && kind !== 'errname' ? '<div class="muted small" style="margin-top:8px">The tests type in different values each time. Read them with input() — never type the example values into your code.</div>' : '') + '</div>';
     if (wb.mode === 'learn') h += lessonRecap(inst);
     h += '<div class="wb"><div>';
@@ -293,6 +295,26 @@
     if (o.allowHints && !o.diag) h += hintsHtml();
     h += '</div></div>';
     return h;
+  }
+  // A worked example in the style of course labs: "if the input is ..., the output is ...".
+  // The output comes from running the reference solution on one test case.
+  function ensureExample() {
+    var w = wb;
+    if (!w || w.mode === 'diag' || w.inst.kind === 'errname' || w.exampleHtml || w.exampleBusy || pyStatus !== 'ready') return;
+    var c = w.inst.cases[0]; if (!c) return;
+    w.exampleBusy = true;
+    grader.expected(w.inst.key, w.inst.solution, c).then(function (r) {
+      w.exampleBusy = false;
+      if (r.err) return;
+      var h = '<div class="lbl" style="margin-top:10px">Example</div>';
+      if (c.append) h += '<div class="small">If the tests run <code>' + esc(c.append) + '</code>, the output is:</div>';
+      else if (c.inputs && c.inputs.length) h += '<div class="small">If the input is:</div><pre style="margin:4px 0">' + esc(c.inputs.join('\n')) + '</pre><div class="small">the output is:</div>';
+      else h += '<div class="small">The output is:</div>';
+      if (c.argv && c.argv.length) h = h.replace('If the input is:', 'With arguments ' + esc(c.argv.join(' ')) + ' and the input:');
+      h += '<pre class="out" style="margin:4px 0">' + esc(r.out) + '</pre>';
+      w.exampleHtml = h; if (w.q) w.q.exampleHtml = h;
+      var el = document.getElementById('exbox'); if (el && wb === w) el.innerHTML = h;
+    });
   }
   // Learning mode: the worked examples from this problem's lesson, right next to the task.
   function lessonRecap(inst) {
@@ -414,10 +436,11 @@
     }
     if (exam.graded) return vExamResults();
     var q = exam.qs[exam.cur], left = examLeft();
-    wb = { mode: 'exam', ch: q.ch, inst: q.inst, code: q.code, input: q.input, out: q.out, graded: null, busy: !!exam.busy };
+    wb = { mode: 'exam', ch: q.ch, inst: q.inst, code: q.code, input: q.input, out: q.out, graded: null, busy: !!exam.busy, exampleHtml: q.exampleHtml };
+    wb.q = q;
     var hh = '<div class="row"><h1 style="flex:1">' + (exam.coverage < 13 ? 'Partial mock exam <span class="tag">' + exam.coverage + ' of 13 topics</span>' : 'Mock exam') + '</h1><span class="timer' + (left < 300 ? ' low' : '') + '" id="timer">' + fmtTime(left) + '</span><button class="btn" data-act="exam-finish">Finish & grade</button></div>';
     hh += '<div class="qnav">' + exam.qs.map(function (x, i) { return '<button class="' + (i === exam.cur ? 'on ' : '') + (x.code.trim() && x.code !== x.inst.starter ? 'done' : '') + '" data-act="exam-q" data-i="' + i + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
-    hh += '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">Question ' + (exam.cur + 1) + ' of 15 · ' + esc(q.inst.title) + '</b>' + (q.inst.kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(q.inst.prompt) + '</div></div>';
+    hh += '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">Question ' + (exam.cur + 1) + ' of 15 · ' + esc(q.inst.title) + '</b>' + (q.inst.kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(q.inst.prompt) + '</div><div id="exbox">' + (q.exampleHtml || '') + '</div></div>';
     hh += '<div class="wb"><div><div class="lbl">Your code (main.py)</div><textarea class="code" id="code" spellcheck="false" autocomplete="off" autocapitalize="off">' + esc(q.code) + '</textarea><div class="row" style="margin-top:10px"><button class="btn" data-act="exam-run"' + (exam.busy ? ' disabled' : '') + '>Run with my input</button>' + (exam.cur > 0 ? '<button class="btn" data-act="exam-q" data-i="' + (exam.cur - 1) + '">← Previous</button>' : '') + (exam.cur < 14 ? '<button class="btn pri" data-act="exam-q" data-i="' + (exam.cur + 1) + '">Next →</button>' : '<button class="btn pri" data-act="exam-finish">Finish & grade</button>') + '</div><div class="lbl">Input for “Run”</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off" placeholder="One line per input() call">' + esc(q.input) + '</textarea></div><div>';
     if (q.out) hh += '<div class="lbl">Output</div><pre class="out">' + esc(q.out.out) + '</pre>' + (q.out.err ? '<pre class="err">' + esc(String(q.out.err).trim().split('\n').pop()) + '</pre>' + (q.out.errType === 'EOFError' ? '<div class="muted small">' + esc(runWhy(q.out, lines(q.input))[0]) + '</div>' : '') : '');
     else hh += '<div class="muted small">No hints in exam mode. Tests are hidden until you finish. Your output must match exactly.</div>';

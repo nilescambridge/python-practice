@@ -71,7 +71,7 @@ D335.CHALLENGES = [];
     hints: ['The inputs are already converted to numbers for you.', 'Area is width * height.', 'print(width * height)'] });
   C({ id: 'expr-power', comp: 'expr', level: 1, kind: 'write', title: 'Powers', lesson: 'L-expr-2',
     gen: function () { return {}; },
-    prompt: function () { return 'Read a base and an exponent (whole numbers). Print base raised to that power.'; },
+    prompt: function () { return 'Read two whole numbers: first a base, then an exponent. Print the base raised to the power of the exponent. (Base 2 with exponent 3 means 2 \u00d7 2 \u00d7 2, which is 8.)'; },
     starter: function () { return ''; },
     solution: function () { return 'base = int(input())\nexp = int(input())\nprint(base ** exp)'; },
     cases: function (p, r) { return many(r, 3, function () { return { inputs: [String(r.int(2, 9)), String(r.int(0, 6))] }; }); },
