@@ -273,10 +273,10 @@
     if (o.diag && g) h += '<button class="btn pri" data-act="diag-next">Next question</button>';
     if (!o.diag && (wb.finished)) h += '<button class="btn pri" data-act="next">Next problem</button><button class="btn" data-act="again">Same skill, new numbers</button>';
     h += '</div>';
-    if (kind !== 'errname' && !locked) h += '<div class="lbl">Input for “Run” (one line per input() call)</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off">' + esc(wb.input) + '</textarea>';
+    if (kind !== 'errname' && !locked) h += '<div class="lbl">Input for “Run” (one line per input() call)</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off" placeholder="Example: type a name like Sam here, then press Run">' + esc(wb.input) + '</textarea>';
     h += '</div><div>';
     // right column: output, results, hints
-    if (wb.out) h += '<div class="lbl">Output of your run</div>' + (wb.out.err ? '<pre class="out">' + esc(wb.out.out) + '</pre><pre class="err">' + esc(String(wb.out.err).trim().split('\n').pop()) + '</pre><ul class="why">' + explainError(wb.out).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<pre class="out">' + esc(wb.out.timedOut ? '' : wb.out.out) + '</pre>');
+    if (wb.out) h += '<div class="lbl">Output of your run</div>' + (wb.out.err ? '<pre class="out">' + esc(wb.out.out) + '</pre><pre class="err">' + esc(String(wb.out.err).trim().split('\n').pop()) + '</pre><ul class="why">' + runWhy(wb.out, wb.ranWith).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<pre class="out">' + esc(wb.out.timedOut ? '' : wb.out.out) + '</pre>');
     if (g) h += resultsHtml(g, o.diag);
     if (o.allowHints && !o.diag) h += hintsHtml();
     h += '</div></div>';
@@ -316,11 +316,19 @@
     alert(pyStatus === 'failed' ? 'Python couldn’t load, so nothing was graded. Check your connection and refresh the page.' : 'Python is still loading — wait until the top bar says “Python ready”.');
     return true;
   }
+  // For "Run with my input": an EOFError almost always means the Input box has too few lines.
+  function runWhy(out, ranWith) {
+    if (out.errType !== 'EOFError') return explainError(out);
+    var n = (ranWith || []).length;
+    return [n === 0
+      ? 'Your program called input(), but the “Input for Run” box below is empty, so there was nothing to read. Type a value there (one line per input() call), then press Run again. Or press Submit to run the real tests, which supply their own input.'
+      : 'Your program called input() more times than there are lines in the “Input for Run” box (' + n + ' line' + (n > 1 ? 's' : '') + '). Add one line per input() call, or check for an extra input().'];
+  }
   function doRun() {
     if (needPython()) return;
     readEditor(); wb.busy = true; render();
     runner.run(wb.code, { inputs: lines(wb.input), files: (wb.inst.cases[0] || {}).files || {}, argv: (wb.inst.cases[0] || {}).argv || [], echo: true }).then(function (r) {
-      wb.busy = false; wb.out = r; if (r.err && !r.timedOut && r.errType === 'EOFError') r.err = r.err + '';
+      wb.busy = false; wb.out = r; wb.ranWith = lines(wb.input); if (r.err && !r.timedOut && r.errType === 'EOFError') r.err = r.err + '';
       render();
     });
   }
@@ -389,8 +397,8 @@
     var hh = '<div class="row"><h1 style="flex:1">' + (exam.coverage < 13 ? 'Partial mock exam <span class="tag">' + exam.coverage + ' of 13 topics</span>' : 'Mock exam') + '</h1><span class="timer' + (left < 300 ? ' low' : '') + '" id="timer">' + fmtTime(left) + '</span><button class="btn" data-act="exam-finish">Finish & grade</button></div>';
     hh += '<div class="qnav">' + exam.qs.map(function (x, i) { return '<button class="' + (i === exam.cur ? 'on ' : '') + (x.code.trim() && x.code !== x.inst.starter ? 'done' : '') + '" data-act="exam-q" data-i="' + i + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
     hh += '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">Question ' + (exam.cur + 1) + ' of 15 · ' + esc(q.inst.title) + '</b>' + (q.inst.kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(q.inst.prompt) + '</div></div>';
-    hh += '<div class="wb"><div><div class="lbl">Your code (main.py)</div><textarea class="code" id="code" spellcheck="false" autocomplete="off" autocapitalize="off">' + esc(q.code) + '</textarea><div class="row" style="margin-top:10px"><button class="btn" data-act="exam-run"' + (exam.busy ? ' disabled' : '') + '>Run with my input</button>' + (exam.cur > 0 ? '<button class="btn" data-act="exam-q" data-i="' + (exam.cur - 1) + '">← Previous</button>' : '') + (exam.cur < 14 ? '<button class="btn pri" data-act="exam-q" data-i="' + (exam.cur + 1) + '">Next →</button>' : '<button class="btn pri" data-act="exam-finish">Finish & grade</button>') + '</div><div class="lbl">Input for “Run”</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off">' + esc(q.input) + '</textarea></div><div>';
-    if (q.out) hh += '<div class="lbl">Output</div><pre class="out">' + esc(q.out.out) + '</pre>' + (q.out.err ? '<pre class="err">' + esc(String(q.out.err).trim().split('\n').pop()) + '</pre>' : '');
+    hh += '<div class="wb"><div><div class="lbl">Your code (main.py)</div><textarea class="code" id="code" spellcheck="false" autocomplete="off" autocapitalize="off">' + esc(q.code) + '</textarea><div class="row" style="margin-top:10px"><button class="btn" data-act="exam-run"' + (exam.busy ? ' disabled' : '') + '>Run with my input</button>' + (exam.cur > 0 ? '<button class="btn" data-act="exam-q" data-i="' + (exam.cur - 1) + '">← Previous</button>' : '') + (exam.cur < 14 ? '<button class="btn pri" data-act="exam-q" data-i="' + (exam.cur + 1) + '">Next →</button>' : '<button class="btn pri" data-act="exam-finish">Finish & grade</button>') + '</div><div class="lbl">Input for “Run”</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off" placeholder="One line per input() call">' + esc(q.input) + '</textarea></div><div>';
+    if (q.out) hh += '<div class="lbl">Output</div><pre class="out">' + esc(q.out.out) + '</pre>' + (q.out.err ? '<pre class="err">' + esc(String(q.out.err).trim().split('\n').pop()) + '</pre>' + (q.out.errType === 'EOFError' ? '<div class="muted small">' + esc(runWhy(q.out, lines(q.input))[0]) + '</div>' : '') : '');
     else hh += '<div class="muted small">No hints in exam mode. Tests are hidden until you finish. Your output must match exactly.</div>';
     return hh + '</div></div>';
   }
