@@ -55,7 +55,7 @@ D335.CHALLENGES = [];
     hints: ['No math is needed, so you can keep the price as text.', 'Glue the pieces with +, and mind the ": $" between them.', 'print(item + ": $" + price)'] });
   C({ id: 'intro-sep-end', comp: 'intro', level: 3, kind: 'write', title: 'Separators and endings', lesson: 'L-intro-1',
     gen: function (r) { return { sep: r.pick([' | ', ' - ', ', ', ' / ']), tail: r.pick([' <done>', ' !!', ' (end)']) }; },
-    prompt: function (p) { return 'Read three words, one per line. Print them on ONE line separated by "' + p.sep + '" and finish that same line with "' + p.tail + '".\nExample with a, b, c:\na' + p.sep + 'b' + p.sep + 'c' + p.tail + '\nUse print\'s sep= and end= options (no + gluing).'; },
+    prompt: function (p) { return 'Read three words with input(), one per line. Print them on ONE line separated by "' + p.sep + '" and finish that same line with "' + p.tail + '".\nExample: if the three inputs are a, b and c, print:\na' + p.sep + 'b' + p.sep + 'c' + p.tail + '\nUse print()\'s sep= and end= settings (taught at the end of the print() and input() lesson).'; },
     starter: function () { return ''; },
     solution: function (p) { return 'a = input()\nb = input()\nc = input()\nprint(a, b, c, sep=' + JSON.stringify(p.sep) + ', end=' + JSON.stringify(p.tail + '\n') + ')'; },
     cases: function (p, r) { return many(r, 3, function () { return { inputs: [r.word(), r.word(), r.word()] }; }); },
@@ -125,7 +125,7 @@ D335.CHALLENGES = [];
     solution: function () { return 'a = int(input())\nb = int(input())\navg = (a + b) / 2\nprint(avg)'; },
     cases: function (p, r) { return many(r, 3, function () { return { inputs: [String(r.int(1, 50)), String(r.int(2, 50) * 2)] }; }); },
     hints: ['Work out by hand what a + b / 2 does with 4 and 6.', 'Division happens before addition.', 'avg = (a + b) / 2'] });
-  C({ id: 'expr-bill', comp: 'expr', level: 3, kind: 'write', title: 'Bill with tax', lesson: 'L-str-4',
+  C({ id: 'expr-bill', comp: 'expr', level: 3, kind: 'write', title: 'Bill with tax', lesson: 'L-expr-3',
     gen: function (r) { return { tax: r.pick([6, 7.5, 8, 8.25, 9]) }; },
     prompt: function (p) { return 'Read a price (decimal) and a quantity (whole number). Sales tax is ' + p.tax + '%. Print three lines, each with exactly 2 decimals:\nSubtotal: $<price \u00d7 qty>\nTax: $<subtotal \u00d7 ' + p.tax + '%>\nTotal: $<subtotal + tax>'; },
     starter: function () { return ''; },
@@ -169,20 +169,20 @@ D335.CHALLENGES = [];
     solution: function () { return 'x = float(input())\nprint(int(x))\nprint(round(x))'; },
     cases: function (p, r) { return [{ inputs: [String(r.int(1, 50)) + '.7'] }, { inputs: [String(r.int(1, 50)) + '.2'] }, { inputs: [String(r.int(1, 50)) + '.9'] }]; },
     hints: ['Read it with float().', 'int() chops, and round() rounds.', 'print(int(x))\nprint(round(x))'] });
-  C({ id: 'types-digitsum', comp: 'types', level: 3, kind: 'write', title: 'Sum of digits', lesson: 'L-str-1',
+  C({ id: 'types-digitsum', comp: 'types', level: 3, kind: 'write', title: 'Sum of digits', lesson: 'L-expr-2',
     gen: function () { return {}; },
-    prompt: function () { return 'Read a 3-digit number. Print the sum of its three digits (for 472 that\u2019s 4 + 7 + 2 = 13).'; },
+    prompt: function () { return 'Read a 3-digit whole number. Print the sum of its three digits (for 472 that\u2019s 4 + 7 + 2 = 13). Use // and % to pull the digits apart.'; },
     starter: function () { return ''; },
-    solution: function () { return 'n = input()\nprint(int(n[0]) + int(n[1]) + int(n[2]))'; },
+    solution: function () { return 'n = int(input())\nprint(n // 100 + n // 10 % 10 + n % 10)'; },
     cases: function (p, r) { return many(r, 4, function () { return { inputs: [String(r.int(100, 999))] }; }); },
-    hints: ['Keep it as text so you can pick out each digit by position.', 'n[0], n[1] and n[2] are the digits, but they\u2019re text.', 'int(n[0]) + int(n[1]) + int(n[2])'] });
-  C({ id: 'types-days', comp: 'types', level: 2, kind: 'write', title: 'Days alive', lesson: 'L-str-4',
+    hints: ['n % 10 gives the last digit, and n // 10 chops the last digit off.', 'Hundreds: n // 100. Tens: n // 10 % 10. Ones: n % 10.', 'print(n // 100 + n // 10 % 10 + n % 10)'] });
+  C({ id: 'types-days', comp: 'types', level: 2, kind: 'write', title: 'Days alive', lesson: 'L-types-2',
     gen: function () { return {}; },
     prompt: function () { return 'Read a name, then an age in years. Print: <name> is about <age \u00d7 365> days old'; },
     starter: function () { return ''; },
-    solution: function () { return 'name = input()\nage = int(input())\nprint(f"{name} is about {age * 365} days old")'; },
+    solution: function () { return 'name = input()\nage = int(input())\nprint(name, "is about", age * 365, "days old")'; },
     cases: function (p, r) { return many(r, 3, function () { return { inputs: [r.name(), String(r.int(3, 90))] }; }); },
-    hints: ['Convert only the age to int.', 'An f-string can do the math inside { }.', 'print(f"{name} is about {age * 365} days old")'] });
+    hints: ['Convert only the age to int.', 'print() with commas puts spaces between the pieces, and can print a number directly.', 'print(name, "is about", age * 365, "days old")'] });
   C({ id: 'types-float-sum', comp: 'types', level: 2, kind: 'write', title: 'Add two decimals', lesson: 'L-types-2',
     gen: function () { return {}; },
     prompt: function () { return 'Read two decimal numbers. Print their sum rounded to 2 decimal places with round().'; },
@@ -266,7 +266,7 @@ D335.CHALLENGES = [];
     gen: function () { return {}; },
     prompt: function () { return 'Read an email address. Print two lines:\nUser: <part before @>\nDomain: <part after @>'; },
     starter: function () { return ''; },
-    solution: function () { return 'email = input()\nuser, domain = email.split("@")\nprint("User:", user)\nprint("Domain:", domain)'; },
+    solution: function () { return 'email = input()\nparts = email.split("@")\nprint("User:", parts[0])\nprint("Domain:", parts[1])'; },
     cases: function (p, r) { return many(r, 3, function () { return { inputs: [r.name().toLowerCase() + r.int(1, 99) + '@' + r.pick(['mail.com', 'wgu.edu', 'site.org'])] }; }); },
     hints: ['Split the text at the @ symbol.', 'email.split("@") gives a list of 2 parts.', 'user, domain = email.split("@")'] });
   C({ id: 'str-fstring-fix', comp: 'strings', level: 2, kind: 'fix', title: 'Fix the f-string', lesson: 'L-str-4',

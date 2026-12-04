@@ -256,7 +256,10 @@
   }
   function workPanel(o) {
     var inst = wb.inst, g = wb.graded, kind = inst.kind;
-    var h = '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">' + esc(inst.title) + '</b>' + levelTag(inst.level) + (kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(inst.prompt) + '</div></div>';
+    var usesInput = inst.cases.some(function (c) { return c.inputs && c.inputs.length; });
+    var h = '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">' + esc(inst.title) + '</b>' + levelTag(inst.level) + (kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(inst.prompt) + '</div>' +
+      (usesInput && kind !== 'errname' ? '<div class="muted small" style="margin-top:8px">The tests type in different values each time. Read them with input() — never type the example values into your code.</div>' : '') + '</div>';
+    if (wb.mode === 'learn') h += lessonRecap(inst);
     h += '<div class="wb"><div>';
     if (kind === 'errname') {
       h += '<pre>' + esc(inst.starter || inst.solution) + '</pre><div class="lbl">Which error does this code raise?</div><select id="errpick"><option value="">Choose…</option>' + Object.keys(ERROR_PLAIN).concat(['No error']).map(function (e) { return '<option' + (wb.code === e ? ' selected' : '') + '>' + e + '</option>'; }).join('') + '</select>';
@@ -282,6 +285,15 @@
     if (o.allowHints && !o.diag) h += hintsHtml();
     h += '</div></div>';
     return h;
+  }
+  // Learning mode: the worked examples from this problem's lesson, right next to the task.
+  function lessonRecap(inst) {
+    var l = D335.LESSONS.filter(function (x) { return x.id === inst.lesson; })[0];
+    if (!l) return '';
+    var ex = l.body.filter(function (b) { return b.code; });
+    if (!ex.length) return '';
+    return '<details class="card"' + (inst.level === 1 ? ' open' : '') + '><summary><b>What you need for this</b> <span class="muted small">— examples from the lesson “' + esc(l.title) + '”</span></summary>' +
+      ex.map(function (b) { return '<pre>' + esc(b.code) + '</pre>' + (b.inputs ? '<div class="muted small">Typed input: ' + esc(b.inputs.join(', ')) + '</div>' : '') + (b.note ? '<div class="muted small" style="margin-bottom:8px">' + esc(b.note) + '</div>' : ''); }).join('') + '</details>';
   }
   function resultsHtml(g, diag) {
     if (diag) return g.passed ? '<div class="okbox"><b>Correct.</b></div>' : '<div class="badbox"><b>Not quite.</b> That’s fine — the diagnostic is finding your starting point.</div>';

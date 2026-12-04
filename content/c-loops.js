@@ -32,6 +32,8 @@
       { code: 'count = 0\nfor ch in "banana":\n    if ch == "a":\n        count += 1\nprint(count)', note: 'A counter adds 1 only when a condition is True.' },
       { code: 'biggest = None\nfor n in [7, 3, 12, 5]:\n    if biggest is None or n > biggest:\n        biggest = n\nprint(biggest)', note: 'Tracking the biggest so far. Start with None (or the first item) — not 0, which breaks for negative numbers.' },
       { code: 'word = "stop"\nrev = ""\nfor ch in word:\n    rev = ch + rev\nprint(rev)', note: 'Strings can be built up in a loop too.' },
+      { code: 'product = 1\nfor n in [2, 3, 4]:\n    product *= n\nprint(product)', note: 'For multiplying, start at 1 (not 0) and use *=.' },
+      { code: 'line = ""\nfor n in range(1, 4):\n    if line != "":\n        line += ", "\n    line += str(n)\nprint(line)', note: 'Building a line of text with separators BETWEEN items: add the separator only when the line isn’t empty.' },
       { wrong: 'for n in [1, 2, 3]:\n    total = 0\n    total += n\nprint(total)', right: 'total = 0\nfor n in [1, 2, 3]:\n    total += n\nprint(total)', why: 'Setting total = 0 INSIDE the loop resets it every pass, so it only remembers the last number.' },
       { check: 'total = 0\nfor i in range(1, 5):\n    total += i\nprint(total)' }
     ] },
@@ -39,6 +41,8 @@
       { p: 'break stops the loop right away. continue skips the rest of this pass and jumps to the next one.' },
       { code: 'for n in [3, 8, -1, 5]:\n    if n < 0:\n        break\n    print(n)', note: 'Stops at -1; 5 is never reached.' },
       { code: 'for n in range(1, 7):\n    if n % 2 == 0:\n        continue\n    print(n)', note: 'Even numbers are skipped.' },
+      { p: 'A flag is a True/False variable that remembers whether something happened inside a loop.' },
+      { code: 'found = False\nfor n in [4, 9, 12]:\n    if n > 10:\n        found = True\n        break\nif found:\n    print("Found a big one")\nelse:\n    print("None over 10")' },
       { p: 'A loop inside a loop is a nested loop. The inner loop runs completely for EACH pass of the outer loop. This is how you print grids and tables.' },
       { code: 'for row in range(1, 4):\n    line = ""\n    for col in range(row):\n        line += "*"\n    print(line)', note: 'Row 1 gets 1 star, row 2 gets 2, row 3 gets 3.' },
       { p: 'print(x, end="") prints without moving to a new line — handy inside nested loops.' },
@@ -110,9 +114,9 @@
     gen: function (r) { return { d: r.pick([3, 4, 7]) }; },
     prompt: function (p) { return 'Read two whole numbers, start and end. Print every number from start to end (inclusive) that is divisible by ' + p.d + ', all on ONE line separated by spaces.'; },
     starter: function () { return ''; },
-    solution: function (p) { return 'start = int(input())\nend = int(input())\nfound = []\nfor n in range(start, end + 1):\n    if n % ' + p.d + ' == 0:\n        found.append(str(n))\nprint(" ".join(found))'; },
+    solution: function (p) { return 'start = int(input())\nend = int(input())\nline = ""\nfor n in range(start, end + 1):\n    if n % ' + p.d + ' == 0:\n        if line != "":\n            line += " "\n        line += str(n)\nprint(line)'; },
     cases: function (p, r) { return many(r, 3, function () { var a = r.int(1, 20); return { inputs: [S(a), S(a + r.int(10, 30))] }; }); },
-    hints: ['n % d == 0 means n is divisible by d.', 'Either collect them in a list and join, or print with end=" " — but then avoid a trailing space problem by building a string.', 'for n in range(start, end + 1):\n    if n % D == 0:\n        ...'] });
+    hints: ['n % d == 0 means n is divisible by d.', 'Build the line as a string: add a space before each number except the first.', 'for n in range(start, end + 1):\n    if n % D == 0:\n        ...'] });
   C({ id: 'loop-factorial', level: 2, kind: 'write', title: 'Factorial', lesson: 'L-loop-3',
     gen: function () { return {}; },
     prompt: function () { return 'Read a whole number n (0 or more). Print n! (n factorial = 1 × 2 × … × n; 0! is 1). Use a loop, not math.factorial.'; },
@@ -140,9 +144,9 @@
     gen: function (r) { return { sep: r.pick([' ', '-', ',']) }; },
     prompt: function (p) { return 'Read a whole number n. Print a triangle of n rows. Row k contains the numbers 1 to k joined by "' + p.sep + '".\nExample for 3:\n1\n1' + p.sep + '2\n1' + p.sep + '2' + p.sep + '3'; },
     starter: function () { return ''; },
-    solution: function (p) { return 'n = int(input())\nfor row in range(1, n + 1):\n    parts = []\n    for k in range(1, row + 1):\n        parts.append(str(k))\n    print(' + J(p.sep) + '.join(parts))'; },
+    solution: function (p) { return 'n = int(input())\nfor row in range(1, n + 1):\n    line = ""\n    for k in range(1, row + 1):\n        if k > 1:\n            line += ' + J(p.sep) + '\n        line += str(k)\n    print(line)'; },
     cases: function (p, r) { return many(r, 3, function () { return { inputs: [S(r.int(1, 7))] }; }); },
-    hints: ['Outer loop: one pass per row. Inner loop: the numbers in that row.', 'Build each row as a list of strings, then join it with the separator.', 'for row in range(1, n + 1):\n    parts = []\n    for k in range(1, row + 1):\n        parts.append(str(k))'] });
+    hints: ['Outer loop: one pass per row. Inner loop: the numbers in that row.', 'Build each row as a string, adding the separator before every number except the first.', 'for row in range(1, n + 1):\n    line = ""\n    for k in range(1, row + 1):\n        if k > 1:\n            line += SEP\n        line += str(k)\n    print(line)'] });
   C({ id: 'loop-password', level: 3, kind: 'write', title: 'Three tries', lesson: 'L-loop-4',
     gen: function (r) { return { pw: r.word() + r.int(1, 99) }; },
     prompt: function (p) { return 'The secret password is ' + p.pw + '. Give the user at most 3 tries (read each with input()).\n- On a wrong guess print: Wrong (<tries left> left)\n- On the right guess print: Welcome! and stop asking.\n- If all 3 are wrong, after the third “Wrong (0 left)” print: Locked out'; },

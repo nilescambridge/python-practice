@@ -82,6 +82,37 @@ const known = fs.existsSync(idFile) ? JSON.parse(fs.readFileSync(idFile, 'utf8')
 const nowIds = new Set([...D.CHALLENGES, ...D.DIAGNOSTIC, ...D.LESSONS].map((x) => x.id));
 for (const id of known) if (!nowIds.has(id)) fail(id, 'id was removed or renamed — this would orphan saved progress');
 if (process.argv.includes('--write-ids') && !problems.length) fs.writeFileSync(idFile, JSON.stringify([...new Set([...known, ...nowIds])].sort(), null, 0) + '\n');
+// Teach before testing: a problem's reference solution may only use Python features that appear in
+// lesson examples of its own competency or an earlier one on the learning path.
+const BUILTINS = 'print input int float str len round range sum min max sorted set list enumerate format abs type bool tuple dict isinstance open zip any all'.split(' ');
+const KW = 'while for break continue def return import from try except finally raise in not and or elif else if None is with as lambda global pass True False'.split(' ');
+function tokens(code) {
+  const t = new Set(); code = code.replace(/#.*$/gm, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, (m) => /^f/.test(m) ? 'F' : '""');
+  for (const m of code.matchAll(/\.([a-zA-Z_]+)\(/g)) t.add('.' + m[1] + '()');
+  for (const m of code.matchAll(/\b([a-z_]+)\(/g)) if (BUILTINS.includes(m[1])) t.add(m[1] + '()');
+  for (const k of KW) if (new RegExp('\\b' + k + '\\b').test(code)) t.add(k);
+  for (const op of ['//', '%', '**', '+=', '-=', '*=', '!=']) if (code.includes(op)) t.add(op);
+  if (/\bsep\s*=/.test(code)) t.add('sep='); if (/\bend\s*=/.test(code)) t.add('end=');
+  if (/\[[^\]\n]*\bfor\b/.test(code)) t.add('list comprehension');
+  if (/[\w)\]]\[/.test(code)) t.add('indexing [ ]');
+  if (/(^|[^\w])f["']/.test(code)) t.add('f-string');
+  if (/\{[^}]*:/.test(code) && /=\s*\{/.test(code)) t.add('dict literal');
+  if (/^\s*\w+\s*,\s*\w+\s*=/m.test(code)) t.add('unpacking');
+  return t;
+}
+// raw code (keep f-string prefix detection before stripping)
+function tok(code) { const t = tokens(code); if (/(^|[^\w])f"/.test(code) || /(^|[^\w])f'/.test(code)) t.add('f-string'); return t; }
+var taughtBy = {};
+D.PATH.forEach((c, i) => {
+  const s = new Set();
+  D.LESSONS.filter(l => D.PATH.indexOf(l.comp) <= i).forEach(l => l.body.forEach(b => [b.code, b.check, b.right].forEach(x => x && tok(x).forEach(v => s.add(v)))));
+  taughtBy[c] = s;
+});
+for (const ch of D.CHALLENGES) {
+  const miss = [...tok(D.makeInstance(ch, 7).solution)].filter((x) => !taughtBy[ch.comp].has(x));
+  if (miss.length) fail(ch.id, 'uses something no lesson has taught yet: ' + miss.join(' '));
+  if (ch.lesson) { const L = D.LESSONS.find((l) => l.id === ch.lesson); if (L && D.PATH.indexOf(L.comp) > D.PATH.indexOf(ch.comp)) fail(ch.id, 'links to a lesson from a later topic'); }
+}
 const byComp = {};
 for (const ch of D.CHALLENGES) { byComp[ch.comp] = byComp[ch.comp] || [0, 0, 0]; byComp[ch.comp][ch.level - 1]++; }
 console.log(`Validated ${D.CHALLENGES.length} challenges + ${D.DIAGNOSTIC.length} diagnostic items + ${D.LESSONS.length} lessons, ${SEEDS} random variations each (${runs} Python runs).`);

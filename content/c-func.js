@@ -2,7 +2,7 @@
 // Function problems are tested by calling your function with test values (see `append`).
 (function () {
   var J = JSON.stringify;
-  function C(o) { o.comp = 'func'; D335.CHALLENGES.push(o); }
+  function C(o) { o.comp = o.comp || 'func'; D335.CHALLENGES.push(o); }
   function many(r, n, fn) { var a = []; for (var i = 0; i < n; i++) a.push(fn(i)); return a; }
   function S(n) { return String(n); }
   var NOTE = '\nThe tests call your function themselves, so you don’t need to call it.';
@@ -34,6 +34,7 @@
       { code: 'def describe(item, price, qty=1):\n    return str(qty) + " x " + item + " @ $" + str(price)\n\nprint(describe("pen", 2))\nprint(describe(price=5, item="mug"))\nprint(describe("hat", 12, qty=3))' },
       { wrong: 'def f(a=1, b):\n    return a + b', right: 'def f(b, a=1):\n    return a + b', why: 'Parameters with defaults must come after parameters without them (SyntaxError otherwise).' },
       { wrong: 'describe(item="pen", 2)', right: 'describe("pen", 2) or describe(item="pen", price=2)', why: 'Once you use a keyword argument, everything after it in that call must also be a keyword argument.' },
+      { code: 'def shout(text, loud=False):\n    if loud:\n        return text.upper() + "!"\n    return text\n\nprint(shout("hi"))\nprint(shout("hi", loud=True))', note: 'A True/False default is a common way to switch an option on.' },
       { check: 'def tag(text, mark="*"):\n    return mark + text + mark\n\nprint(tag("hi"))\nprint(tag("hi", mark="!"))' }
     ] },
     { id: 'L-func-4', comp: 'func', title: 'Scope and functions working together', body: [
@@ -136,7 +137,7 @@
     solution: function (p) { return 'def letter_grade(score):\n    if score >= ' + p.a + ':\n        return "A"\n    elif score >= ' + p.b + ':\n        return "B"\n    elif score >= ' + p.c + ':\n        return "C"\n    return "F"\n\nn = int(input())\nfor i in range(n):\n    name = input()\n    score = int(input())\n    print(name + ": " + str(score) + " (" + letter_grade(score) + ")")'; },
     cases: function (p, r) { return many(r, 3, function () { var n = r.int(1, 4), a = [S(n)]; for (var i = 0; i < n; i++) a.push(r.name(), S(r.pick([p.a, p.b, p.c, p.a - 1, r.int(40, 100)]))); return { inputs: a }; }); },
     hints: ['Two parts: the function (if/elif chain with returns) and a loop that uses it.', 'Check the highest cutoff first. In the loop, read the name, then int(input()) for the score.', 'print(name + ": " + str(score) + " (" + letter_grade(score) + ")")'] });
-  C({ id: 'func-stats', level: 3, kind: 'write', title: 'Return several values', lesson: 'L-func-4',
+  C({ id: 'func-stats', comp: 'lists', level: 3, kind: 'write', title: 'Return several values', lesson: 'L-func-4',
     gen: function () { return {}; },
     prompt: function () { return 'Write summarize(numbers) that takes a list of numbers and returns three values: the lowest, the highest and the average rounded to 1 decimal.\nThen the main program reads whole numbers separated by spaces on one line, calls summarize, and prints:\nLow: <low>, High: <high>, Avg: <avg>'; },
     starter: function () { return ''; },
@@ -145,11 +146,11 @@
     hints: ['return a, b, c sends back a tuple; low, high, avg = summarize(...) unpacks it.', 'input().split() gives a list of strings; convert each with int() (a loop or a list comprehension).', 'nums = []\nfor x in input().split():\n    nums.append(int(x))'] });
   C({ id: 'func-receipt', level: 3, kind: 'write', title: 'Checkout with a default rate', lesson: 'L-func-3',
     gen: function (r) { return { rate: r.pick([0.06, 0.07, 0.0825]) }; },
-    prompt: function (p) { return 'Write calc_total(subtotal, tax_rate=' + p.rate + ') that returns subtotal plus tax, rounded to 2 decimals.\nMain program: read prices (decimals) until the user types done. Print:\nItems: <count>\nTotal: <calc_total(sum of prices)>\nTotal (no tax): <calc_total(sum of prices, tax_rate=0)>'; },
+    prompt: function (p) { return 'Write calc_total(subtotal, tax_rate=' + p.rate + ') that returns subtotal plus tax, rounded to 2 decimals.\nMain program: read prices (decimals) until the user types done, keeping a running total and a count. Print:\nItems: <count>\nTotal: <calc_total(running total)>\nTotal (no tax): <calc_total(running total, tax_rate=0)>'; },
     starter: function () { return ''; },
-    solution: function (p) { return 'def calc_total(subtotal, tax_rate=' + p.rate + '):\n    return round(subtotal + subtotal * tax_rate, 2)\n\nprices = []\nline = input()\nwhile line != "done":\n    prices.append(float(line))\n    line = input()\nsub = sum(prices)\nprint("Items:", len(prices))\nprint("Total:", calc_total(sub))\nprint("Total (no tax):", calc_total(sub, tax_rate=0))'; },
+    solution: function (p) { return 'def calc_total(subtotal, tax_rate=' + p.rate + '):\n    return round(subtotal + subtotal * tax_rate, 2)\n\nsub = 0\ncount = 0\nline = input()\nwhile line != "done":\n    sub += float(line)\n    count += 1\n    line = input()\nprint("Items:", count)\nprint("Total:", calc_total(sub))\nprint("Total (no tax):", calc_total(sub, tax_rate=0))'; },
     cases: function (p, r) { return many(r, 3, function (i) { return { inputs: many(r, i === 0 ? 1 : r.int(2, 5), function () { return S(r.float(1, 60, 2)); }).concat(['done']) }; }); },
-    hints: ['Sentinel loop for reading, function with a default for the math.', 'Collect prices in a list (or a running total and a count). Call calc_total twice: once normally and once with tax_rate=0.', 'def calc_total(subtotal, tax_rate=RATE):\n    return round(subtotal + subtotal * tax_rate, 2)'] });
+    hints: ['Sentinel loop for reading, function with a default for the math.', 'Keep a running total and a count. Call calc_total twice: once normally and once with tax_rate=0.', 'def calc_total(subtotal, tax_rate=RATE):\n    return round(subtotal + subtotal * tax_rate, 2)'] });
   C({ id: 'func-format-name', level: 3, kind: 'write', title: 'Keyword arguments', lesson: 'L-func-3',
     gen: function () { return {}; },
     prompt: function () { return 'Write format_name(first, last, middle="", upper=False).\n- It returns "<Last>, <First>" or, with a middle name, "<Last>, <First> <M>." (only the middle initial)\n- Each name is capitalized (first letter upper, rest lower).\n- If upper is True, the whole result is in capitals.\nExamples: format_name("ada", "LOVELACE") → "Lovelace, Ada"; format_name("john", "smith", middle="paul") → "Smith, John P."' + NOTE; },
@@ -157,7 +158,7 @@
     solution: function () { return 'def format_name(first, last, middle="", upper=False):\n    result = last.capitalize() + ", " + first.capitalize()\n    if middle:\n        result += " " + middle[0].upper() + "."\n    if upper:\n        result = result.upper()\n    return result'; },
     cases: function (p, r) { var a = function () { return J(r.name().toLowerCase()); }; return [{ append: 'print(format_name(' + a() + ', ' + J(r.word().toUpperCase()) + '))' }, { append: 'print(format_name(' + a() + ', ' + J(r.word()) + ', middle=' + a() + '))' }, { append: 'print(format_name(' + a() + ', ' + J(r.word()) + ', upper=True))' }, { append: 'print(format_name(last=' + J(r.word()) + ', first=' + a() + ', middle="x", upper=True))' }]; },
     hints: ['Build the result step by step: the basic part first, then add the middle initial if there is one, then upper-case if asked.', '.capitalize() fixes the case of a name; middle[0] is its first letter. An empty string counts as False in an if.', 'result = last.capitalize() + ", " + first.capitalize()\nif middle:\n    result += " " + middle[0].upper() + "."'] });
-  C({ id: 'func-discount', level: 3, kind: 'write', title: 'Functions with lists', lesson: 'L-func-4',
+  C({ id: 'func-discount', comp: 'lists', level: 3, kind: 'write', title: 'Functions with lists', lesson: 'L-func-4',
     gen: function (r) { return { pct: r.pick([10, 15, 20, 25]) }; },
     prompt: function (p) { return 'Write apply_discount(prices, percent=' + p.pct + ') that returns a NEW list where each price is reduced by percent % and rounded to 2 decimals. The original list must not change.\nMain program: read prices separated by spaces on one line, then print the discounted list, then the original list (both with print(list)).'; },
     starter: function () { return ''; },

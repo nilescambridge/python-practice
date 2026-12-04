@@ -65,4 +65,4 @@ npm run validate          # every problem × 25 random variations
 node scripts/validate.mjs 25 --write-ids   # after adding content: record the new ids
 ```
 
-The validator runs every reference solution, test case, starter and lesson example in real Python. It checks that solutions run cleanly and give the same result every time, that "fix the bug" starters really fail, and that randomization produces variety.
+The validator runs every reference solution, test case, starter and lesson example in real Python. It checks that no problem uses a Python feature its lessons haven't taught yet (teach before testing), that solutions run cleanly and give the same result every time, that "fix the bug" starters really fail, and that randomization produces variety.

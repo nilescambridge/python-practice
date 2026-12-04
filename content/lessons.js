@@ -13,6 +13,10 @@ D335.LESSONS = [
     { p: 'input() ALWAYS gives you text (a string), even if the user types a number. You’ll convert it when you need math.' },
     { wrong: 'Print("hi")', right: 'print("hi")', why: 'Python is case-sensitive. print is lowercase.' },
     { wrong: 'print(Hello)', right: 'print("Hello")', why: 'Text needs quotes. Without them, Python looks for a variable called Hello.' },
+    { p: 'print() has two optional settings. sep= is what goes BETWEEN the items (normally one space). end= is what goes after the last item (normally a new line). Write them inside the parentheses, after your items.' },
+    { code: 'print("a", "b", "c")\nprint("a", "b", "c", sep=", ")\nprint("a", "b", "c", sep="-")\nprint("Loading", end="...")\nprint("done")', note: 'sep=", " puts a comma and a space between items. end="..." finishes the line with ... instead of a new line, so the next print continues on the same line.' },
+    { code: 'first = input()\nsecond = input()\nprint(first, second, sep=" | ", end=" !\\n")', inputs: ['up', 'down'], note: 'The words come from input(), so the same code works for ANY words. You never type the actual test words into your code. The \\n at the end of end= starts a new line after the !.' },
+    { wrong: 'print("up | down !")', right: 'print(first, second, sep=" | ", end=" !\\n")', why: 'Typing the example words only works for that one example. The tests use different words each time, so your code must print the variables.' },
     { check: 'print("A", "B")\nprint("C" + "D")' }
   ] },
   { id: 'L-intro-2', comp: 'intro', title: 'Scripts, syntax and indentation', body: [
@@ -28,6 +32,8 @@ D335.LESSONS = [
     { p: 'A variable is a named box that holds a value. The = sign means “put the value on the right into the box on the left.” It does not mean “equals” the way it does in math.' },
     { code: 'score = 10\nscore = score + 5\nprint(score)', note: 'Python works out the right side first (10 + 5 = 15), then stores 15 back in score.' },
     { p: 'Names can use letters, digits and _, can’t start with a digit, and are case-sensitive: total and Total are different boxes.' },
+    { p: 'Numbers from the user: input() always gives text. Wrap it in int() for a whole number or float() for a decimal, so you can do math with it. (The Data types topic explains this in more depth.)' },
+    { code: 'apples = int(input())\nprice = float(input())\nprint(apples * price)', inputs: ['3', '0.5'], note: 'int(input()) reads 3 as the number 3. float(input()) reads 0.5 as a decimal.' },
     { wrong: '10 = score', right: 'score = 10', why: 'The box goes on the left of =.' },
     { check: 'a = 4\nb = a\na = 9\nprint(b)' }
   ] },
@@ -45,6 +51,8 @@ D335.LESSONS = [
     { code: 'import math\nprint(math.sqrt(49))\nprint(math.ceil(4.1))\nprint(math.floor(4.9))\nprint(round(math.pi, 2))' },
     { p: 'round(x, 2) rounds to 2 decimal places, and round(x) rounds to a whole number. To always SHOW 2 decimals (like money: 5.50), use an f-string: f"{x:.2f}".' },
     { wrong: 'sqrt(16)', right: 'math.sqrt(16)', why: 'After import math, write math. before the function name.' },
+    { p: 'To show EXACTLY 2 decimals (like money), use an f-string: put f before the quote and the value in { } with :.2f after it. round(x, 2) drops trailing zeros (4.5 stays 4.5), but :.2f always shows two (4.50). f-strings are covered fully in the Strings topic.' },
+    { code: 'import math\nr = 2.0\narea = math.pi * r ** 2\nprint(f"Area: {area:.2f}")\nprint(f"Price: ${4.5:.2f}")' },
     { check: 'import math\nprint(math.ceil(2.01))\nprint(math.floor(2.99))' }
   ] },
   // ---------------- Types
@@ -78,8 +86,8 @@ D335.LESSONS = [
   ] },
   { id: 'L-str-3', comp: 'strings', title: 'String methods', body: [
     { p: 'Methods are tools attached to a value, used with a dot. They give you a NEW string; the original doesn’t change (strings are immutable).' },
-    { code: 's = "  Hello World  "\nprint(s.strip())\nprint(s.upper())\nprint(s.lower())\nprint(s.strip().replace("World", "Ada"))\nprint("a,b,c".split(","))\nprint("-".join(["x", "y", "z"]))\nprint("banana".count("a"))\nprint("banana".find("n"))' },
-    { p: 'strip() removes spaces at both ends. upper() and lower() change case. title() capitalizes each word. replace(old, new) swaps text. split() breaks a string into a list of words. join() glues a list back together. count() counts, and find() gives the first position (or -1).' },
+    { code: 's = "  Hello World  "\nprint(s.strip())\nprint(s.upper())\nprint(s.lower())\nprint(s.strip().replace("World", "Ada"))\nprint("a,b,c".split(","))\nprint("-".join(["x", "y", "z"]))\nprint("banana".count("a"))\nprint("banana".find("n"))\nprint("hELLO".capitalize())' },
+    { p: 'strip() removes spaces at both ends. upper() and lower() change case. title() capitalizes each word. replace(old, new) swaps text. split() breaks a string into a list of words. join() glues a list back together. count() counts, and find() gives the first position (or -1). capitalize() makes the first letter upper case and the rest lower case.' },
     { wrong: 's.upper  (no parentheses)', right: 's.upper()', why: 'Methods need () to actually run.' },
     { check: 'print("hello there".title())\nprint("a b c".split())' }
   ] },
