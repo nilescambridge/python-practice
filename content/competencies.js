@@ -26,7 +26,8 @@ D335.EXAM_FACTS = {
     'You need a ranking of “Competent” to pass.',
     'Two attempts are allowed before additional support is needed.',
     'It’s proctored (external webcam, microphone and the Guardian browser required). A hand-held calculator is allowed.',
-    'WGU’s course includes two optional practice tests (chapters 33 and 34).'
+    'Your zyBook includes two official practice tests: chapter 29 (19 labs) and chapter 30 (15 labs).',
+    'In those practice tests, every question is a zyLab: write a program whose output matches a given format exactly (capitals and spaces included), with sample input and expected output. Hidden tests grade it.'
   ],
   simulated: [
     'Question count (15) and the timer (60, 120 or 240 minutes) are our practice settings. WGU’s public syllabus doesn’t state the exam’s length or time limit.',
