@@ -126,7 +126,7 @@
     var items = diagItems(), d = store.data.diag, ch = items[d.idx];
     if (!ch) return finishDiag();
     var inst = D335.makeInstance(ch, 1000 + d.idx);
-    wb = { mode: 'diag', ch: ch, inst: inst, code: inst.starter || '', input: '', out: null, graded: null, busy: false };
+    wb = { mode: 'diag', ch: ch, inst: inst, code: inst.starter || '', input: sampleInput(inst), out: null, graded: null, busy: false };
   }
   function finishDiag(stopEarly) {
     var d = store.data.diag, items = diagItems(), res = {};
@@ -210,6 +210,8 @@
     var a = store.record({ id: wb.ch.id, comp: wb.ch.comp, level: wb.ch.level, mode: wb.mode, ok: false, abandoned: true, hints: wb.hints, solution: wb.solution, tries: wb.tries, seed: wb.inst.seed, errs: (wb.errs || []).slice(0, 6), why: (wb.lastWhy || '').slice(0, 200) });
     Mastery.afterAttempt(store, a);
   }
+  // A ready-made sample for the Run box: the same input as the problem's example.
+  function sampleInput(inst) { var c = inst.cases[0] || {}; return (c.inputs || []).join('\n'); }
   function startProblem(mode, compId, opts) {
     leaveProblem();
     opts = opts || {};
@@ -226,7 +228,7 @@
     if (!ch) { alert('No problems for that topic yet.'); return; }
     var inst = D335.makeInstance(ch, seed());
     recent.push(ch.id); if (recent.length > 20) recent.shift();
-    wb = { mode: mode, comp: compId, ch: ch, inst: inst, code: inst.starter || '', input: '', out: null, graded: null, hints: 0, tries: 0, solution: false, finished: false, busy: false };
+    wb = { mode: mode, comp: compId, ch: ch, inst: inst, code: inst.starter || '', input: sampleInput(inst), out: null, graded: null, hints: 0, tries: 0, solution: false, finished: false, busy: false };
     go('work');
   }
   function nextMastery(kind) {
@@ -268,7 +270,6 @@
     var h = '<div class="card"><div class="row" style="margin-bottom:6px"><b style="flex:1">' + esc(inst.title) + '</b>' + levelTag(inst.level) + (kind === 'fix' ? '<span class="tag">Fix the bug</span>' : '') + '</div><div class="prompt">' + esc(inst.prompt) + '</div>' +
       (wb.mode !== 'diag' && kind !== 'errname' ? '<div id="exbox">' + (wb.exampleHtml || '') + '</div>' : '') +
       (usesInput && kind !== 'errname' ? '<div class="muted small" style="margin-top:8px">The tests type in different values each time. Read them with input() — never type the example values into your code.</div>' : '') + '</div>';
-    if (wb.mode === 'learn') h += lessonRecap(inst);
     h += '<div class="wb"><div>';
     if (kind === 'errname') {
       h += '<pre>' + esc(inst.starter || inst.solution) + '</pre><div class="lbl">Which error does this code raise?</div><select id="errpick"><option value="">Choose…</option>' + Object.keys(ERROR_PLAIN).concat(['No error']).map(function (e) { return '<option' + (wb.code === e ? ' selected' : '') + '>' + e + '</option>'; }).join('') + '</select>';
@@ -287,7 +288,7 @@
     if (!o.diag && (wb.finished)) h += '<button class="btn pri" data-act="next">Next problem</button><button class="btn" data-act="again">Same skill, new numbers</button>';
     if (!o.diag && !wb.finished) h += '<button class="btn" data-act="next" title="Moves on. It comes back later.">Skip for now</button>';
     h += '</div>';
-    if (kind !== 'errname' && !locked) h += '<div class="lbl">Input for “Run” (one line per input() call)</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off" placeholder="Example: type a name like Sam here, then press Run">' + esc(wb.input) + '</textarea>';
+    if (kind !== 'errname' && !locked) h += '<div class="lbl">Sample input for “Run” (one line per input() call — change it to try other values)</div><textarea class="inp" id="runin" spellcheck="false" autocomplete="off" placeholder="Example: type a name like Sam here, then press Run">' + esc(wb.input) + '</textarea>';
     h += '</div><div>';
     // right column: output, results, hints
     if (wb.out) h += '<div class="lbl">Output of your run</div>' + (wb.out.err ? '<pre class="out">' + esc(wb.out.out) + '</pre><pre class="err">' + esc(String(wb.out.err).trim().split('\n').pop()) + '</pre><ul class="why">' + runWhy(wb.out, wb.ranWith).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<pre class="out">' + esc(wb.out.timedOut ? '' : wb.out.out) + '</pre>');
@@ -315,15 +316,6 @@
       w.exampleHtml = h; if (w.q) w.q.exampleHtml = h;
       var el = document.getElementById('exbox'); if (el && wb === w) el.innerHTML = h;
     });
-  }
-  // Learning mode: the worked examples from this problem's lesson, right next to the task.
-  function lessonRecap(inst) {
-    var l = D335.LESSONS.filter(function (x) { return x.id === inst.lesson; })[0];
-    if (!l) return '';
-    var ex = l.body.filter(function (b) { return b.code; });
-    if (!ex.length) return '';
-    return '<details class="card"' + (inst.level === 1 ? ' open' : '') + '><summary><b>What you need for this</b> <span class="muted small">— examples from the lesson “' + esc(l.title) + '”</span></summary>' +
-      ex.map(function (b) { return '<pre>' + esc(b.code) + '</pre>' + (b.inputs ? '<div class="muted small">Typed input: ' + esc(b.inputs.join(', ')) + '</div>' : '') + (b.note ? '<div class="muted small" style="margin-bottom:8px">' + esc(b.note) + '</div>' : ''); }).join('') + '</details>';
   }
   function resultsHtml(g, diag) {
     if (diag) return g.passed ? '<div class="okbox"><b>Correct.</b></div>' : '<div class="badbox"><b>Not quite.</b> That’s fine — the diagnostic is finding your starting point.</div>';
@@ -415,7 +407,7 @@
       var ch = Mastery.pickChallenge(store, c, { minLevel: i % 3 === 2 ? 3 : 2, exclude: used }) || Mastery.pickChallenge(store, c, { minLevel: 2, exclude: used }) || Mastery.pickChallenge(store, c, { exclude: used });
       used[ch.id] = 1;
       var inst = D335.makeInstance(ch, seed());
-      qs.push({ ch: ch, inst: inst, code: inst.starter || '', input: '', out: null, result: null });
+      qs.push({ ch: ch, inst: inst, code: inst.starter || '', input: sampleInput(inst), out: null, result: null });
     }
     qs.sort(function () { return Math.random() - 0.5; });
     return { running: true, coverage: comps.length, comps: comps, minutes: minutes, start: Date.now(), end: Date.now() + minutes * 60000, qs: qs, cur: 0, graded: false };

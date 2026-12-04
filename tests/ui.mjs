@@ -46,7 +46,7 @@ const chk = w.document.querySelector('[data-act="chk"]'); const k = chk.dataset.
 ok($('#chkr' + k).textContent.includes('Correct'), 'lesson check correct');
 click('[data-act="lesson-done"][data-guided]'); await tick();
 ok(A.wb && A.wb.mode === 'learn' && A.wb.inst.level === 1, 'guided L1 problem: ' + A.wb.inst.title);
-ok(text().includes('What you need for this') && $('details[open]'), 'lesson examples shown with guided problem');
+ok(!text().includes('What you need for this') && $('#runin').value.length > 0, 'no recap panel; run box pre-filled: ' + JSON.stringify($('#runin').value));
 ok(text().includes('never type the example values'), 'input reminder shown');
 await tick(150); ok($('#exbox') && $('#exbox').textContent.includes('the output is'), 'worked example shown: ' + ($('#exbox')||{}).textContent);
 $('#code').value = 'print(1)'; click('[data-act="submit"]'); await tick(300);
