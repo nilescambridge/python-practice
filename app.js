@@ -177,8 +177,9 @@
   function vLesson() {
     var l = D335.LESSONS.filter(function (x) { return x.id === view.lesson; })[0];
     if (!l) return '<p>Lesson not found.</p>';
-    var list = D335.lessonsFor(l.comp), i = list.indexOf(l), next = list[i + 1];
-    var h = '<div class="muted small">' + esc(comp(l.comp).name) + ' · lesson ' + (i + 1) + ' of ' + list.length + '</div><h1>' + esc(l.title) + '</h1>';
+    var list = D335.lessonsFor(l.comp), i = list.indexOf(l), next = list[i + 1], prev = list[i - 1];
+    var nav = '<div class="row" style="margin-bottom:8px"><button class="btn sm" data-go="learn">← All topics</button>' + (prev ? '<button class="btn sm" data-act="lesson" data-l="' + prev.id + '">← Previous lesson: ' + esc(prev.title) + '</button>' : '') + '</div>';
+    var h = nav + '<div class="muted small">' + esc(comp(l.comp).name) + ' · lesson ' + (i + 1) + ' of ' + list.length + '</div><h1>' + esc(l.title) + '</h1>';
     l.body.forEach(function (b, k) {
       h += '<div class="lessonblk">';
       if (b.p) h += '<p>' + esc(b.p) + '</p>';
@@ -191,7 +192,7 @@
       }
       h += '</div>';
     });
-    h += '<div class="row" style="margin-top:20px">' + (next ? '<button class="btn pri" data-act="lesson-done" data-next="' + next.id + '">Next lesson: ' + esc(next.title) + '</button>' : '') + '<button class="btn' + (next ? '' : ' pri') + '" data-act="lesson-done" data-guided="' + l.comp + '">Practice: guided problems</button><button class="btn" data-go="learn">All topics</button></div>';
+    h += '<div class="row" style="margin-top:20px">' + (prev ? '<button class="btn" data-act="lesson" data-l="' + prev.id + '">← Previous lesson</button>' : '') + (next ? '<button class="btn pri" data-act="lesson-done" data-next="' + next.id + '">Next lesson: ' + esc(next.title) + '</button>' : '') + '<button class="btn' + (next ? '' : ' pri') + '" data-act="lesson-done" data-guided="' + l.comp + '">Practice: guided problems</button><button class="btn" data-go="learn">All topics</button></div>';
     return h;
   }
 
